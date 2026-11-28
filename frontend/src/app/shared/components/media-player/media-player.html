@@ -1,6 +1,6 @@
 <div class="custom-player" [class.custom-player-video]="kind() === 'video'">
   @if (kind() === 'audio') {
-    <audio #media [src]="src()" preload="metadata"
+    <audio #media [appMediaSrc]="src()" preload="metadata"
       (loadeddata)="updateState($event)" (canplay)="updateState($event)" (loadedmetadata)="updateState($event)" (durationchange)="updateState($event)"
       (timeupdate)="updateState($event)" (progress)="updateState($event)"
       (play)="updateState($event)" (pause)="updateState($event)" (ended)="updateState($event)"></audio>
@@ -35,7 +35,7 @@
     </div>
   } @else {
     <div class="video-player-shell" [class.is-paused]="!playing()">
-      <video #media [src]="src()" preload="metadata" playsinline
+      <video #media [appMediaSrc]="src()" preload="metadata" playsinline
         (click)="togglePlayback()" (loadeddata)="updateState($event)" (canplay)="updateState($event)" (loadedmetadata)="updateState($event)" (durationchange)="updateState($event)"
         (timeupdate)="updateState($event)" (progress)="updateState($event)"
         (play)="updateState($event)" (pause)="updateState($event)" (ended)="updateState($event)"></video>

@@ -1,7 +1,9 @@
 import { inject, Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { tap } from 'rxjs';
+import { tap, timeout } from 'rxjs';
+import { ToastService } from '../../shared/services/toast.service';
+import { CriancaStateService } from '../../features/crianca/crianca-state.service';
 import { environment } from '../../../environments/environment.development';
 import { AuthResponse, LoginRequest, RegisterRequest, Usuario } from '../../shared/models/auth.models';
 
@@ -12,6 +14,9 @@ const USER_KEY = 'caa_user';
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
+  private toast = inject(ToastService);
+  private criancaState = inject(CriancaStateService);
+  private loggingOut = false;
 
   readonly currentUser = signal<Usuario | null>(this.loadUser());
   readonly isLoggedIn = computed(() => this.currentUser() !== null);
@@ -30,9 +35,35 @@ export class AuthService {
   }
 
   logout() {
+    if (this.loggingOut) return;
+    const token = this.getToken();
+    if (!token) {
+      this.clearSession();
+      return;
+    }
+
+    this.loggingOut = true;
+    this.http.post<void>(`${environment.apiUrl}/auth/logout`, null).pipe(
+      timeout(10000),
+    ).subscribe({
+      next: () => this.finishLogout(token),
+      error: (error: { status?: number }) => {
+        this.finishLogout(token);
+        if (error.status !== 401) this.toast.error('Você saiu neste navegador, mas o servidor não confirmou o encerramento da sessão.');
+      },
+    });
+  }
+
+  private finishLogout(token: string) {
+    this.loggingOut = false;
+    if (this.getToken() === token) this.clearSession();
+  }
+
+  clearSession() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     this.currentUser.set(null);
+    this.criancaState.clear();
     this.router.navigate(['/login']);
   }
 

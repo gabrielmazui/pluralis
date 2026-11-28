@@ -1,3 +1,4 @@
+import { PrivateMediaDirective } from '../../../shared/components/private-media.directive';
 import { Component, inject, signal, computed, ElementRef, AfterViewInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,7 +17,7 @@ import { MediaCaptureComponent } from '../../../shared/components/media-capture/
 import { ToastService } from '../../../shared/services/toast.service';
 
 @Component({
-  imports: [FormsModule, PostCardComponent, PostDetailComponent, EmptyStateComponent, LoadingSpinnerComponent, AvatarComponent, FileUploadComponent, MediaCaptureComponent],
+  imports: [PrivateMediaDirective, FormsModule, PostCardComponent, PostDetailComponent, EmptyStateComponent, LoadingSpinnerComponent, AvatarComponent, FileUploadComponent, MediaCaptureComponent],
   templateUrl: './feed.html',
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })

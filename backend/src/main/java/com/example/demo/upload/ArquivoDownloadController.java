@@ -1,0 +1,103 @@
+package com.example.demo.upload;
+
+import com.example.demo.shared.CurrentUser;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.*;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+@RestController
+@RequestMapping("/api/uploads")
+public class ArquivoDownloadController {
+    private final JdbcClient jdbc;
+    private final Path directory;
+
+    public ArquivoDownloadController(JdbcClient jdbc, @Value("${app.uploads.dir:/var/uploads}") String directory) {
+        this.jdbc = jdbc;
+        this.directory = Path.of(directory);
+    }
+
+    @GetMapping("/{filename}")
+    public ResponseEntity<Resource> download(@PathVariable String filename, Authentication auth) {
+        if (!filename.matches("[a-fA-F0-9-]{36}(\\.[\\p{L}\\p{N}_ -]+)?")) throw notFound();
+        var file = jdbc.sql("""
+                WITH usos AS (
+                    SELECT c.id AS crianca_id, false AS profissional, false AS chat,
+                           true AS ativo
+                    FROM criancas c WHERE c.foto_url = :url
+                    UNION ALL
+                    SELECT COALESCE(r.crianca_id, m.crianca_id),
+                           m.id IS NOT NULL OR r.visibilidade = 'profissionais',
+                           m.id IS NOT NULL,
+                           r.excluido_em IS NULL AND m.excluido_em IS NULL AND co.excluido_em IS NULL
+                    FROM anexos x
+                    LEFT JOIN comentarios co ON co.id = x.comentario_id
+                    LEFT JOIN registros r ON r.id = COALESCE(x.registro_id, co.registro_id)
+                    LEFT JOIN mensagens_chat m ON m.id = x.mensagem_chat_id
+                    WHERE x.url = :url
+                )
+                SELECT a.mime_type, a.nome_arquivo FROM arquivos a
+                JOIN usuarios u ON u.id = :usuario AND u.ativo AND u.excluido_em IS NULL
+                WHERE a.url = :url AND (
+                    (EXISTS (SELECT 1 FROM usos) AND NOT EXISTS (
+                        SELECT 1 FROM usos uso
+                        WHERE NOT uso.ativo OR NOT EXISTS (
+                            SELECT 1 FROM equipe_crianca e
+                            JOIN criancas c ON c.id = e.crianca_id
+                            WHERE e.crianca_id = uso.crianca_id AND e.usuario_id = u.id
+                              AND e.status = 'ativo' AND c.ativo AND c.excluido_em IS NULL
+                              AND (uso.profissional IS NOT TRUE OR u.tipo_usuario = 'profissional')
+                              AND (NOT uso.chat OR e.pode_ver_chat)
+                        )
+                    ))
+                    OR (NOT EXISTS (SELECT 1 FROM usos) AND (
+                        (NOT a.vinculado AND a.uploader_id = u.id)
+                        OR EXISTS (SELECT 1 FROM usuarios p
+                            WHERE p.foto_url = a.url AND p.id = a.uploader_id
+                              AND p.ativo AND p.excluido_em IS NULL)
+                    ))
+                )
+                """)
+            .param("url", "/api/uploads/" + filename).param("usuario", CurrentUser.id(auth))
+            .query(Arquivo.class).optional().orElseThrow(this::notFound);
+
+        Path path = directory.resolve(filename);
+        if (!Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) throw notFound();
+        MediaType type = safeContentType(file.mimeType());
+        var response = ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .header("X-Content-Type-Options", "nosniff").contentType(type);
+        if (MediaType.APPLICATION_OCTET_STREAM.equals(type)) {
+            response.header(HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment().filename(file.nomeArquivo(), java.nio.charset.StandardCharsets.UTF_8)
+                    .build().toString());
+        }
+        return response.body(new FileSystemResource(path));
+    }
+
+    private MediaType safeContentType(String mime) {
+        MediaType type;
+        try {
+            type = MediaType.parseMediaType(mime);
+        } catch (InvalidMediaTypeException ex) {
+            return MediaType.APPLICATION_OCTET_STREAM;
+        }
+        if (type.isWildcardSubtype()) return MediaType.APPLICATION_OCTET_STREAM;
+        if ("audio".equals(type.getType()) || "video".equals(type.getType())
+            || ("image".equals(type.getType()) && !"svg+xml".equalsIgnoreCase(type.getSubtype()))
+            || MediaType.APPLICATION_PDF.equals(type)) return type;
+        return MediaType.APPLICATION_OCTET_STREAM;
+    }
+
+    private ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Arquivo não encontrado");
+    }
+
+    private record Arquivo(String mimeType, String nomeArquivo) {}
+}

@@ -54,6 +54,7 @@ public class UploadController {
         String tipo = detectTipo(mime);
         String original = file.getOriginalFilename() != null ? file.getOriginalFilename() : "arquivo";
         String ext = original.contains(".") ? original.substring(original.lastIndexOf('.')) : "";
+        if (!ext.matches("\\.[\\p{L}\\p{N}_ -]{1,32}")) ext = "";
         String filename = UUID.randomUUID() + ext;
         String url = "/api/uploads/" + filename;
 

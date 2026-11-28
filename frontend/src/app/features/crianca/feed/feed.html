@@ -33,7 +33,7 @@
               @for (a of attachments(); track a.id) {
                 <div class="relative group">
                   @if (a.tipo === 'imagem') {
-                    <img [src]="a.url" [alt]="a.nomeArquivo" class="h-20 w-20 object-cover rounded-lg border border-base-200" />
+                    <img [appMediaSrc]="a.url" [alt]="a.nomeArquivo" class="h-20 w-20 object-cover rounded-lg border border-base-200" />
                   } @else {
                     <div class="h-20 w-32 flex flex-col items-center justify-center gap-1 bg-base-200 rounded-lg border border-base-200 px-2">
                       <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-base-content/50" viewBox="0 0 20 20" fill="currentColor">

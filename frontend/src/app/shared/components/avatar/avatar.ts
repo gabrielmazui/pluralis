@@ -1,7 +1,9 @@
+import { PrivateMediaDirective } from '../private-media.directive';
 import { Component, input, computed, signal, inject, ViewChild, ElementRef } from '@angular/core';
 import { PerfilService, PerfilPublico } from '../../services/perfil.service';
 
 @Component({
+  imports: [PrivateMediaDirective],
   selector: 'app-avatar',
   templateUrl: './avatar.html',
 })

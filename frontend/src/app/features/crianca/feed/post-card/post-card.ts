@@ -1,3 +1,4 @@
+import { PrivateMediaDirective } from '../../../../shared/components/private-media.directive';
 import { Component, computed, input, output } from '@angular/core';
 import { Anexo, Registro } from '../../../../shared/models/feed.models';
 import { Crianca } from '../../../../shared/models/crianca.models';
@@ -8,7 +9,7 @@ import { MediaGalleryComponent } from '../../../../shared/components/media-galle
 
 @Component({
   selector: 'app-post-card',
-  imports: [AvatarComponent, RelativeTimePipe, MediaPlayerComponent, MediaGalleryComponent],
+  imports: [PrivateMediaDirective, AvatarComponent, RelativeTimePipe, MediaPlayerComponent, MediaGalleryComponent],
   templateUrl: './post-card.html',
 })
 export class PostCardComponent {

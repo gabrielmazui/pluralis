@@ -16,9 +16,11 @@ import java.util.List;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwt;
+    private final JwtRevocations revocations;
 
-    public JwtAuthenticationFilter(JwtService jwt) {
+    public JwtAuthenticationFilter(JwtService jwt, JwtRevocations revocations) {
         this.jwt = jwt;
+        this.revocations = revocations;
     }
 
     @Override
@@ -28,10 +30,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")
             && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                var userId = jwt.subject(header.substring(7));
-                var authentication = new UsernamePasswordAuthenticationToken(
-                    userId.toString(), null, List.of());
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                String token = header.substring(7);
+                var userId = jwt.subject(token);
+                if (!revocations.contains(token)) {
+                    var authentication = new UsernamePasswordAuthenticationToken(
+                        userId.toString(), null, List.of());
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             } catch (JwtException | IllegalArgumentException ignored) {
                 // Um token inválido simplesmente não autentica a requisição.
             }

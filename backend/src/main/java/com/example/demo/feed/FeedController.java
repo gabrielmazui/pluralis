@@ -91,12 +91,14 @@ public class FeedController {
 
         if (request.arquivoIds() != null) {
             for (UUID arquivoId : request.arquivoIds()) {
-                jdbc.sql("""
+                int inseridos = jdbc.sql("""
                         INSERT INTO anexos (id, url, tipo, nome_arquivo, mime_type, tamanho_bytes, registro_id, arquivo_id)
                         SELECT gen_random_uuid(), url, tipo, nome_arquivo, mime_type, tamanho_bytes, :registroId, id
-                        FROM arquivos WHERE id = :arquivoId
+                        FROM arquivos WHERE id = :arquivoId AND uploader_id = :userId AND NOT vinculado
+                        FOR UPDATE
                         """)
-                    .param("registroId", id).param("arquivoId", arquivoId).update();
+                    .param("registroId", id).param("arquivoId", arquivoId).param("userId", userId).update();
+                if (inseridos != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo inválido");
             }
         }
 

@@ -1,3 +1,4 @@
+import { PrivateMediaDirective } from '../../../shared/components/private-media.directive';
 import { Component, inject, signal, computed, AfterViewChecked, ElementRef, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,7 +17,7 @@ import { AvatarComponent } from '../../../shared/components/avatar/avatar';
 import { ToastService } from '../../../shared/services/toast.service';
 
 @Component({
-  imports: [FormsModule, LoadingSpinnerComponent, FileUploadComponent, MediaCaptureComponent, MediaPlayerComponent, MediaGalleryComponent, AvatarComponent],
+  imports: [PrivateMediaDirective, FormsModule, LoadingSpinnerComponent, FileUploadComponent, MediaCaptureComponent, MediaPlayerComponent, MediaGalleryComponent, AvatarComponent],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
   host: { class: 'flex flex-col flex-1 min-h-0' },

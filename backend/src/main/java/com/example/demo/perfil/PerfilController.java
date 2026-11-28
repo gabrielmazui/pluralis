@@ -1,6 +1,7 @@
 package com.example.demo.perfil;
 
 import com.example.demo.shared.CurrentUser;
+import com.example.demo.upload.FotosEnviadas;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -44,6 +45,9 @@ public class PerfilController {
         if ("profissional".equals(userType) && specialty == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Informe a especialidade profissional");
+        }
+        if (request.fotoUrl() != null && request.fotoUrl().startsWith("/api/uploads/")) {
+            FotosEnviadas.validar(jdbc, request.fotoUrl(), fetch(id).fotoUrl(), id);
         }
         jdbc.sql("""
                 UPDATE usuarios SET

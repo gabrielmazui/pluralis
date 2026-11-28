@@ -1,7 +1,9 @@
+import { PrivateMediaDirective } from '../private-media.directive';
 import { Component, ElementRef, ViewChild, input, signal } from '@angular/core';
 import { Anexo } from '../../models/feed.models';
 
 @Component({
+  imports: [PrivateMediaDirective],
   selector: 'app-media-gallery',
   template: `
     @if (items().length) {
@@ -9,7 +11,7 @@ import { Anexo } from '../../models/feed.models';
         <div class="image-slides" #slides (scroll)="onScroll(slides)">
           @for (item of items(); track item.id; let i = $index) {
             <button type="button" class="image-slide" (click)="open(i)" [attr.aria-label]="'Ampliar imagem ' + (i + 1)">
-              <img [src]="item.url" alt="Imagem da publicação" loading="lazy" />
+              <img [appMediaSrc]="item.url" alt="Imagem da publicação" loading="lazy" />
             </button>
           }
         </div>
@@ -27,7 +29,7 @@ import { Anexo } from '../../models/feed.models';
       <dialog #viewer class="image-viewer" (click)="backdrop($event)" (close)="opened.set(false)" (keydown.arrowleft)="step(-1)" (keydown.arrowright)="step(1)">
         @if (opened()) {
           <button autofocus type="button" class="viewer-close" (click)="viewer.close()" aria-label="Fechar imagem">✕</button>
-          <img [src]="items()[expanded()].url" alt="Imagem ampliada" />
+          <img [appMediaSrc]="items()[expanded()].url" alt="Imagem ampliada" />
           @if (items().length > 1) {
             <button type="button" class="gallery-nav gallery-prev" [disabled]="expanded() === 0" (click)="step(-1)" aria-label="Imagem anterior">‹</button>
             <button type="button" class="gallery-nav gallery-next" [disabled]="expanded() === items().length - 1" (click)="step(1)" aria-label="Próxima imagem">›</button>

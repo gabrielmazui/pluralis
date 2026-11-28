@@ -1,7 +1,9 @@
 package com.example.demo.ops;
 
 import com.example.demo.auth.JwtAuthenticationFilter;
+import com.example.demo.auth.JwtRevocations;
 import com.example.demo.auth.JwtService;
+import com.example.demo.auth.LogoutController;
 import com.example.demo.auth.UsuarioDetailsService;
 import com.example.demo.config.SecurityConfig;
 import com.example.demo.shared.ApiErrorController;
@@ -22,10 +24,15 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.UUID;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyString;
 
 @SpringBootTest(classes = OperationalEndpointsTest.App.class,
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -69,6 +76,29 @@ class OperationalEndpointsTest {
         assertTrue(response.body().contains("\"version\""));
     }
 
+    @Test void logoutRejectsTheSameTokenButKeepsOtherSessions() throws Exception {
+        UUID user = UUID.randomUUID();
+        String token = jwt.create(user);
+        String other = jwt.create(user);
+        assertEquals(200, client.send(request("/api/info", token).GET().build(),
+            HttpResponse.BodyHandlers.discarding()).statusCode());
+        assertEquals(204, client.send(request("/api/auth/logout", token)
+            .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+        assertEquals(401, client.send(request("/api/info", token).GET().build(),
+            HttpResponse.BodyHandlers.discarding()).statusCode());
+        assertEquals(200, client.send(request("/api/info", other).GET().build(),
+            HttpResponse.BodyHandlers.discarding()).statusCode());
+    }
+
+    @Test void mediaRequiresAuthentication() throws Exception {
+        assertEquals(401, get("/api/uploads/" + UUID.randomUUID() + ".png", false).statusCode());
+    }
+
+    private HttpRequest.Builder request(String path, String token) {
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Authorization", "Bearer " + token);
+    }
+
     @Test void diagnosticsAreNotExposedByDefault() throws Exception {
         for (String path : new String[]{"/api/metrics", "/api/mappings", "/api/env", "/api/heapdump", "/api/shutdown"}) {
             assertEquals(404, get(path, true).statusCode(), path);
@@ -92,9 +122,19 @@ class OperationalEndpointsTest {
     @SpringBootConfiguration
     @EnableAutoConfiguration(excludeName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
     @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtService.class,
-        ApiErrorController.class})
+        ApiErrorController.class, LogoutController.class})
     static class App {
         @Bean UsuarioDetailsService users() { return mock(UsuarioDetailsService.class); }
+        @Bean JwtRevocations revocations() {
+            JwtRevocations revocations = mock(JwtRevocations.class);
+            Set<String> revoked = ConcurrentHashMap.newKeySet();
+            when(revocations.contains(anyString())).thenAnswer(call -> revoked.contains(call.getArgument(0)));
+            doAnswer(call -> {
+                revoked.add(call.getArgument(0));
+                return null;
+            }).when(revocations).revoke(anyString());
+            return revocations;
+        }
         @Bean AtomicBoolean databaseUp() { return new AtomicBoolean(true); }
         @Bean(name = "db") HealthIndicator database(AtomicBoolean databaseUp) {
             return () -> databaseUp.get() ? Health.up().build()

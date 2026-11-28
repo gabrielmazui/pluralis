@@ -1,3 +1,4 @@
+import { PrivateMediaDirective } from '../../../../shared/components/private-media.directive';
 import { Component, input, output, signal, inject, computed, OnInit } from '@angular/core';
 import { Comentario, Registro } from '../../../../shared/models/feed.models';
 import { Crianca } from '../../../../shared/models/crianca.models';
@@ -11,7 +12,7 @@ import { MediaGalleryComponent } from '../../../../shared/components/media-galle
 
 @Component({
   selector: 'app-post-detail',
-  imports: [AvatarComponent, RelativeTimePipe, FormsModule, MediaPlayerComponent, MediaGalleryComponent],
+  imports: [PrivateMediaDirective, AvatarComponent, RelativeTimePipe, FormsModule, MediaPlayerComponent, MediaGalleryComponent],
   templateUrl: './post-detail.html',
 })
 export class PostDetailComponent implements OnInit {

@@ -67,7 +67,7 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET,
                     "/api/health", "/api/health/liveness", "/api/health/readiness").permitAll()
-                .requestMatchers("/api/auth/login", "/api/auth/register", "/api/uploads/**", "/error").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/register", "/error").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((req, res, e) ->

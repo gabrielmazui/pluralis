@@ -59,6 +59,35 @@ Para subir em segundo plano:
 docker compose up -d --build
 ```
 
+### Link público temporário (Cloudflare)
+
+Com o Docker Desktop aberto, execute na raiz:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.tunnel.yml logs tunnel
+```
+
+Abra o endereço `https://...trycloudflare.com` exibido nos logs. O frontend
+encaminha `/api` ao backend. O link funciona enquanto o PC e os containers
+estiverem ligados e pode mudar ao reiniciar o túnel. É um acesso público ao
+ambiente de demonstração, que contém usuários de teste criados pelo seed.
+
+Para permitir login pelo endereço público, defina `TUNNEL_ORIGIN=https://...trycloudflare.com`
+no `.env` com o endereço dos logs e aplique:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --no-deps backend
+```
+
+Atualize essa variável sempre que o endereço do túnel mudar.
+
+Para desligar apenas o acesso público:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.tunnel.yml stop tunnel
+```
+
 ### Parar os containers
 
 ```bash

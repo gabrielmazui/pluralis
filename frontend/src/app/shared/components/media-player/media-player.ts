@@ -1,6 +1,8 @@
+import { PrivateMediaDirective } from '../private-media.directive';
 import { Component, ElementRef, ViewChild, computed, input, signal, OnDestroy } from '@angular/core';
 
 @Component({
+  imports: [PrivateMediaDirective],
   selector: 'app-media-player',
   templateUrl: './media-player.html',
 })

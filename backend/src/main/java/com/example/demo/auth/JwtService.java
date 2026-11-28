@@ -9,6 +9,8 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.UUID;
 
@@ -26,6 +28,7 @@ public class JwtService {
     public String create(UUID userId) {
         var now = Instant.now();
         return Jwts.builder()
+            .id(UUID.randomUUID().toString())
             .subject(userId.toString())
             .issuedAt(Date.from(now))
             .expiration(Date.from(now.plus(expiration)))
@@ -41,5 +44,10 @@ public class JwtService {
 
     public long expiresInSeconds() {
         return expiration.toSeconds();
+    }
+
+    public OffsetDateTime expiresAt(String token) {
+        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token)
+            .getPayload().getExpiration().toInstant().atOffset(ZoneOffset.UTC);
     }
 }

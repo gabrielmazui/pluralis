@@ -67,11 +67,6 @@ public class ChatController {
         if (text.isEmpty() && files.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escreva ou anexe um arquivo");
         if (files.stream().distinct().count() != files.size() || files.stream().anyMatch(java.util.Objects::isNull))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Anexos inválidos");
-        for (UUID file : files) {
-            boolean valid = jdbc.sql("SELECT EXISTS(SELECT 1 FROM arquivos WHERE id = :id AND uploader_id = :user AND tamanho_bytes <= 52428800)")
-                .param("id", file).param("user", userId).query(Boolean.class).single();
-            if (!valid) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo inválido ou maior que 50 MB");
-        }
         UUID id = UUID.randomUUID();
         jdbc.sql("""
                 INSERT INTO mensagens_chat (id, crianca_id, remetente_id, conteudo)
@@ -80,11 +75,14 @@ public class ChatController {
             .param("id", id).param("childId", childId).param("userId", userId)
             .param("conteudo", text.isEmpty() ? null : text).update();
         for (UUID file : files) {
-            jdbc.sql("""
+            int inseridos = jdbc.sql("""
                 INSERT INTO anexos (id, url, tipo, nome_arquivo, mime_type, tamanho_bytes, mensagem_chat_id, arquivo_id)
                 SELECT gen_random_uuid(), url, tipo, nome_arquivo, mime_type, tamanho_bytes, :message, id
                 FROM arquivos WHERE id = :file AND uploader_id = :user
+                    AND NOT vinculado AND tamanho_bytes <= 52428800
+                FOR UPDATE
                 """).param("message", id).param("file", file).param("user", userId).update();
+            if (inseridos != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo inválido ou maior que 50 MB");
         }
         return enrich(jdbc.sql("""
                 SELECT m.id, m.conteudo, m.criado_em, u.id AS remetente_id,

@@ -1,6 +1,7 @@
 package com.example.demo.crianca;
 
 import com.example.demo.shared.CurrentUser;
+import com.example.demo.upload.FotosEnviadas;
 import com.example.demo.shared.validation.NotOlderThan;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -98,6 +99,9 @@ public class CriancaController {
         var member = acesso.requireMember(childId, userId);
         if (!member.podeEditarCrianca()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não pode editar esta criança");
+        }
+        if (request.fotoUrl() != null && request.fotoUrl().startsWith("/api/uploads/")) {
+            FotosEnviadas.validar(jdbc, request.fotoUrl(), get(childId, auth).fotoUrl(), userId);
         }
         jdbc.sql("""
                 UPDATE criancas SET

@@ -39,7 +39,7 @@
                     @if (a.tipo === 'audio' || a.tipo === 'video') {
                       <app-media-player [kind]="a.tipo" [src]="a.url" />
                     } @else if (a.tipo !== 'imagem') {
-                      <a class="document-attachment" [href]="a.url" target="_blank" rel="noopener">{{ a.nomeArquivo || 'Documento' }} ↗</a>
+                      <a class="document-attachment" [appMediaHref]="a.url" target="_blank" rel="noopener">{{ a.nomeArquivo || 'Documento' }} ↗</a>
                     }
                   }
                 </div>
@@ -57,7 +57,7 @@
           <div class="composer-previews">
             @for (a of attachments(); track a.id) {
               <div class="attachment-preview">
-                @if (a.tipo === 'imagem') { <img [src]="a.url" alt="Imagem anexada" /> }
+                @if (a.tipo === 'imagem') { <img [appMediaSrc]="a.url" alt="Imagem anexada" /> }
                 @else { <span>{{ a.tipo === 'audio' ? 'Áudio' : a.tipo === 'video' ? 'Vídeo' : a.nomeArquivo }}</span> }
                 <button type="button" (click)="removeAttachment(a.id)" [disabled]="sending()" aria-label="Remover anexo">✕</button>
               </div>
