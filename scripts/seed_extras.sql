@@ -28,13 +28,16 @@ WHERE NOT EXISTS (
   SELECT 1 FROM termos_glossario tg WHERE tg.crianca_id IS NULL AND LOWER(tg.termo) = LOWER(t.termo)
 );
 
--- Sample attachments (images from picsum.photos — stable seed URLs)
+-- Sample attachments (images from picsum.photos — stable seed URLs).
+-- The encrypted child names cannot be queried from SQL. Pass UUIDs obtained
+-- through the API with psql -v sofia_id=UUID -v miguel_id=UUID to add the images.
 -- These attach to the first 4 registros of Sofia's feed
+\if :{?sofia_id}
 WITH sofia_registros AS (
   SELECT r.id, row_number() OVER (ORDER BY r.criado_em) AS rn
   FROM registros r
-  JOIN criancas c ON r.crianca_id = c.id
-  WHERE c.nome = 'Sofia'
+  WHERE r.crianca_id = :'sofia_id'::uuid
+  ORDER BY r.criado_em, r.id
   LIMIT 4
 )
 INSERT INTO anexos (id, registro_id, url, tipo, nome_arquivo, mime_type, criado_em)
@@ -43,17 +46,19 @@ SELECT
   sr.id,
   'https://picsum.photos/seed/' || (100 + sr.rn) || '/800/600',
   'imagem',
-  'foto-sessao-' || sr.rn || '.jpg',
+  NULL,
   'image/jpeg',
   NOW()
 FROM sofia_registros sr;
+\endif
 
 -- Image attachments for Miguel's first 3 registros
+\if :{?miguel_id}
 WITH miguel_registros AS (
   SELECT r.id, row_number() OVER (ORDER BY r.criado_em) AS rn
   FROM registros r
-  JOIN criancas c ON r.crianca_id = c.id
-  WHERE c.nome = 'Miguel'
+  WHERE r.crianca_id = :'miguel_id'::uuid
+  ORDER BY r.criado_em, r.id
   LIMIT 3
 )
 INSERT INTO anexos (id, registro_id, url, tipo, nome_arquivo, mime_type, criado_em)
@@ -62,7 +67,8 @@ SELECT
   mr.id,
   'https://picsum.photos/seed/' || (200 + mr.rn) || '/800/600',
   'imagem',
-  'foto-atividade-' || mr.rn || '.jpg',
+  NULL,
   'image/jpeg',
   NOW()
 FROM miguel_registros mr;
+\endif

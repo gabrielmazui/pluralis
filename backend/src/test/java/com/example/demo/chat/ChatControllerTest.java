@@ -22,7 +22,7 @@ class ChatControllerTest {
         when(auth.getName()).thenReturn(user.toString());
         when(access.requireProfessional(child, user)).thenReturn(new AcessoCriancaService.Vinculo(
             "profissional", null, false, "profissional", true, true, canChat, false, false));
-        return new ChatController(jdbc, access);
+        return new ChatController(jdbc, access, mock(com.example.demo.security.DataEncryption.class));
     }
 
     @Test void rejectsEmptyMessageWithoutWriting() {

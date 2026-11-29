@@ -78,9 +78,47 @@ Clientes que já possuem um JWT também podem usar este cabeçalho:
 Authorization: Bearer <accessToken>
 ```
 
-Para publicar com HTTPS, configure `PLURALIS_DOMAIN`, `POSTGRES_PASSWORD` e um
-`JWT_SECRET` aleatório no ambiente do Compose. A partir da raiz do projeto,
-use um projeto separado do ambiente de desenvolvimento:
+## Criptografia de dados
+
+Na raiz do projeto, execute uma vez:
+
+```sh
+node scripts/create-data-key.mjs
+```
+
+A chave AES de 32 bytes fica em `DATA_ENCRYPTION_KEY` no `.env`, ignorado
+pelo Git. O Compose passa o valor ao Spring. Ao executar o Spring diretamente,
+forneça a mesma variável no ambiente do processo. Se estiver atualizando a
+configuração anterior, o comando reaproveita a chave de
+`secrets/data-encryption.key` quando ela existe. Também é possível indicar
+outro caminho com `node scripts/create-data-key.mjs /caminho/da/chave`.
+
+Nunca substitua a chave de um banco existente. Guarde uma cópia separada e
+protegida para recuperar um backup. Em produção, injete a variável pelo
+gerenciador de segredos do ambiente, se disponível. Quem tem acesso de
+administração ao Docker pode inspecionar as variáveis do contêiner.
+
+O Spring usa AES-GCM para proteger o nome, a data de nascimento, as
+observações, o diagnóstico e o CID das crianças, o texto do chat, os registros,
+comentários, anotações e documentos PEI, os nomes de anexos e o conteúdo dos
+uploads locais. IDs, datas dos eventos, permissões, categorias, tipos e
+referências aos anexos continuam disponíveis para consulta. URLs externas e
+arquivos exportados pelo usuário ficam fora dessa criptografia.
+
+Na primeira inicialização com esta versão, o Flyway converte os campos e a
+migração Java protege os registros e uploads existentes, mantendo as URLs.
+Para atualizar uma instalação existente, pare a versão antiga, faça backup
+coordenado do banco e dos uploads, e guarde a chave separadamente antes de
+subir a nova versão. O aplicativo verifica a chave ao iniciar. Cópias antigas
+e o histórico físico do banco (como WAL, snapshots e backups anteriores) não
+são reescritos por essa migração. Mantenha esses meios protegidos ou restaure
+uma exportação nova em armazenamento protegido conforme a política do ambiente.
+O projeto não agenda backups.
+
+## Publicar com HTTPS
+
+Configure `PLURALIS_DOMAIN`, `POSTGRES_PASSWORD`, um `JWT_SECRET` aleatório
+e o segredo de criptografia. A partir da raiz:
 
 ```sh
 docker compose -p pluralis-prod -f docker-compose.yml -f docker-compose.production.yml up -d --build
@@ -88,15 +126,13 @@ docker compose -p pluralis-prod -f docker-compose.yml -f docker-compose.producti
 
 Aponte o DNS do domínio para o servidor e permita o acesso às portas 80 e 443.
 O Caddy serve o Angular, obtém o certificado TLS e encaminha `/api` ao Spring.
-O Spring e o PostgreSQL ficam acessíveis pela rede interna. O seed de
-demonstração fica inativo por padrão, e o cookie exige HTTPS.
+O Spring e o PostgreSQL ficam na rede interna. O seed de demonstração fica
+inativo por padrão, e o cookie exige HTTPS.
 
-Se já existe uma instalação, mantenha o nome do projeto Compose e as
-credenciais do banco que ela usa para continuar acessando os mesmos volumes.
-O nome antigo da variável de domínio, `CAA_DOMAIN`, ainda é aceito.
-Para executar o Spring localmente com um banco criado antes da troca de nome,
-informe os valores anteriores em `DB_URL`, `POSTGRES_USER` e
-`POSTGRES_PASSWORD`.
+Para reaproveitar uma instalação, use o nome de projeto Compose e as
+credenciais do banco existentes. O nome antigo `CAA_DOMAIN` ainda é aceito.
+Para usar o Spring local com o banco anterior, indique seus valores em
+`DB_URL`, `POSTGRES_USER` e `POSTGRES_PASSWORD`.
 
 ## Rotas iniciais
 

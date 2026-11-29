@@ -1,6 +1,7 @@
 package com.example.demo.pei;
 
 import com.example.demo.crianca.AcessoCriancaService;
+import com.example.demo.security.DataEncryption;
 import com.example.demo.shared.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -31,10 +32,12 @@ import java.util.UUID;
 @RequestMapping("/api/criancas/{childId}/anotacoes-pei")
 public class PeiController {
     private final JdbcClient jdbc;
+    private final DataEncryption encryption;
     private final AcessoCriancaService acesso;
 
-    public PeiController(JdbcClient jdbc, AcessoCriancaService acesso) {
+    public PeiController(JdbcClient jdbc, AcessoCriancaService acesso, DataEncryption encryption) {
         this.jdbc = jdbc;
+        this.encryption = encryption;
         this.acesso = acesso;
     }
 
@@ -58,7 +61,7 @@ public class PeiController {
                 """)
             .param("childId", childId).param("ano", ano, java.sql.Types.SMALLINT)
             .param("semestre", semestre, java.sql.Types.SMALLINT)
-            .query(AnotacaoResponse.class).list();
+            .query(AnotacaoResponse.class).list().stream().map(this::decode).toList();
     }
 
     @PostMapping
@@ -75,15 +78,15 @@ public class PeiController {
                 VALUES (:id, :childId, :userId, :categoria, :conteudo, :semestre, :ano)
                 """)
             .param("id", id).param("childId", childId).param("userId", userId)
-            .param("categoria", request.categoria()).param("conteudo", request.conteudo().trim())
+            .param("categoria", request.categoria()).param("conteudo", encryption.encode(request.conteudo().trim(), "anotacoes_pei.conteudo", id))
             .param("semestre", request.semestre()).param("ano", request.ano()).update();
-        return jdbc.sql("""
+        return decode(jdbc.sql("""
                 SELECT a.id, a.categoria, a.conteudo, a.semestre, a.ano,
                        a.criado_em, a.atualizado_em, u.id AS autor_id, u.nome AS autor_nome,
                        NULL::varchar AS editado_por_nome
                 FROM anotacoes_pei a JOIN usuarios u ON u.id = a.autor_id WHERE a.id = :id
                 """)
-            .param("id", id).query(AnotacaoResponse.class).single();
+            .param("id", id).query(AnotacaoResponse.class).single());
     }
 
     @PutMapping("/{annotationId}")
@@ -99,7 +102,7 @@ public class PeiController {
                 WHERE id = :id AND crianca_id = :childId AND excluido_em IS NULL
                 """)
             .param("id", annotationId).param("childId", childId).param("userId", userId)
-            .param("categoria", request.categoria()).param("conteudo", request.conteudo().trim())
+            .param("categoria", request.categoria()).param("conteudo", encryption.encode(request.conteudo().trim(), "anotacoes_pei.conteudo", annotationId))
             .param("semestre", request.semestre()).param("ano", request.ano()).update();
         if (updated == 0) {
             throw new org.springframework.web.server.ResponseStatusException(
@@ -125,7 +128,7 @@ public class PeiController {
     }
 
     private AnotacaoResponse find(UUID id) {
-        return jdbc.sql("""
+        return decode(jdbc.sql("""
                 SELECT a.id, a.categoria, a.conteudo, a.semestre, a.ano,
                        a.criado_em, a.atualizado_em, u.id AS autor_id,
                        COALESCE(u.nome, 'Usuário removido') AS autor_nome,
@@ -134,7 +137,13 @@ public class PeiController {
                 LEFT JOIN usuarios u ON u.id = a.autor_id
                 LEFT JOIN usuarios editor ON editor.id = a.editado_por_id
                 WHERE a.id = :id AND a.excluido_em IS NULL
-                """).param("id", id).query(AnotacaoResponse.class).single();
+                """).param("id", id).query(AnotacaoResponse.class).single());
+    }
+
+    private AnotacaoResponse decode(AnotacaoResponse row) {
+        return new AnotacaoResponse(row.id(), row.categoria(),
+            encryption.decode(row.conteudo(), "anotacoes_pei.conteudo", row.id()), row.semestre(),
+            row.ano(), row.criadoEm(), row.atualizadoEm(), row.autorId(), row.autorNome(), row.editadoPorNome());
     }
 
     public record AnotacaoRequest(

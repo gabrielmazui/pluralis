@@ -1,6 +1,7 @@
 package com.example.demo.feed;
 
 import com.example.demo.crianca.AcessoCriancaService;
+import com.example.demo.security.DataEncryption;
 import com.example.demo.shared.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -30,10 +31,12 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/criancas/{childId}/registros")
 public class FeedController {
     private final JdbcClient jdbc;
+    private final DataEncryption encryption;
     private final AcessoCriancaService acesso;
 
-    public FeedController(JdbcClient jdbc, AcessoCriancaService acesso) {
+    public FeedController(JdbcClient jdbc, AcessoCriancaService acesso, DataEncryption encryption) {
         this.jdbc = jdbc;
+        this.encryption = encryption;
         this.acesso = acesso;
     }
 
@@ -86,7 +89,7 @@ public class FeedController {
                 VALUES (:id, :childId, :userId, :conteudo, :visibilidade)
                 """)
             .param("id", id).param("childId", childId).param("userId", userId)
-            .param("conteudo", request.conteudo().trim())
+            .param("conteudo", encryption.encode(request.conteudo().trim(), "registros.conteudo", id))
             .param("visibilidade", request.visibilidade()).update();
 
         if (request.arquivoIds() != null) {
@@ -119,7 +122,7 @@ public class FeedController {
                 WHERE c.registro_id = :registroId AND c.excluido_em IS NULL
                 ORDER BY c.criado_em
                 """)
-            .param("registroId", registroId).query(ComentarioResponse.class).list();
+            .param("registroId", registroId).query(ComentarioResponse.class).list().stream().map(this::decodeComment).toList();
     }
 
     @PostMapping("/{registroId}/comentarios")
@@ -139,13 +142,18 @@ public class FeedController {
                 VALUES (:id, :registroId, :userId, :conteudo)
                 """)
             .param("id", id).param("registroId", registroId).param("userId", userId)
-            .param("conteudo", request.conteudo().trim()).update();
-        return jdbc.sql("""
+            .param("conteudo", encryption.encode(request.conteudo().trim(), "comentarios.conteudo", id)).update();
+        return decodeComment(jdbc.sql("""
                 SELECT c.id, c.conteudo, c.criado_em, c.atualizado_em,
                        u.id AS autor_id, u.nome AS autor_nome, u.foto_url AS autor_foto_url
                 FROM comentarios c JOIN usuarios u ON u.id = c.autor_id WHERE c.id = :id
                 """)
-            .param("id", id).query(ComentarioResponse.class).single();
+            .param("id", id).query(ComentarioResponse.class).single());
+    }
+
+    private ComentarioResponse decodeComment(ComentarioResponse row) {
+        return new ComentarioResponse(row.id(), encryption.decode(row.conteudo(), "comentarios.conteudo", row.id()),
+            row.criadoEm(), row.atualizadoEm(), row.autorId(), row.autorNome(), row.autorFotoUrl());
     }
 
     private List<RegistroResponse> enrichWithAnexos(List<RegistroData> data) {
@@ -159,10 +167,10 @@ public class FeedController {
             .query(AnexoData.class).list()
             .stream()
             .collect(Collectors.groupingBy(AnexoData::registroId,
-                Collectors.mapping(a -> new AnexoResponse(a.id(), a.url(), a.tipo(), a.nomeArquivo()),
+                Collectors.mapping(a -> new AnexoResponse(a.id(), a.url(), a.tipo(), encryption.decode(a.nomeArquivo(), "arquivo.nome_arquivo", a.url())),
                     Collectors.toList())));
         return data.stream().map(r -> new RegistroResponse(
-            r.id(), r.conteudo(), r.visibilidade(), r.fixado(), r.criadoEm(), r.atualizadoEm(),
+            r.id(), encryption.decode(r.conteudo(), "registros.conteudo", r.id()), r.visibilidade(), r.fixado(), r.criadoEm(), r.atualizadoEm(),
             r.autorId(), r.autorNome(), r.autorFotoUrl(), r.totalComentarios(),
             anexoMap.getOrDefault(r.id(), List.of()))).toList();
     }

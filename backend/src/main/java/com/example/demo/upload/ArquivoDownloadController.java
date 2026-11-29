@@ -1,8 +1,9 @@
 package com.example.demo.upload;
 
 import com.example.demo.shared.CurrentUser;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.FileSystemResource;
+import com.example.demo.security.DataEncryption;
+import com.example.demo.security.EncryptedUploads;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -10,23 +11,25 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.IOException;
 
 @RestController
 @RequestMapping("/api/uploads")
 public class ArquivoDownloadController {
     private final JdbcClient jdbc;
-    private final Path directory;
+    private final EncryptedUploads uploads;
+    private final DataEncryption encryption;
 
-    public ArquivoDownloadController(JdbcClient jdbc, @Value("${app.uploads.dir:/var/uploads}") String directory) {
+    public ArquivoDownloadController(JdbcClient jdbc, EncryptedUploads uploads, DataEncryption encryption) {
         this.jdbc = jdbc;
-        this.directory = Path.of(directory);
+        this.uploads = uploads;
+        this.encryption = encryption;
     }
 
     @GetMapping("/{filename}")
-    public ResponseEntity<Resource> download(@PathVariable String filename, Authentication auth) {
-        if (!filename.matches("[a-fA-F0-9-]{36}(\\.[\\p{L}\\p{N}_ -]+)?")) throw notFound();
+    public ResponseEntity<Resource> download(@PathVariable String filename, Authentication auth) throws IOException {
+        if (!EncryptedUploads.validFilename(filename)) throw notFound();
+        String url = "/api/uploads/" + filename;
         var file = jdbc.sql("""
                 WITH usos AS (
                     SELECT c.id AS crianca_id, false AS profissional, false AS chat,
@@ -65,20 +68,20 @@ public class ArquivoDownloadController {
                     ))
                 )
                 """)
-            .param("url", "/api/uploads/" + filename).param("usuario", CurrentUser.id(auth))
+            .param("url", url).param("usuario", CurrentUser.id(auth))
             .query(Arquivo.class).optional().orElseThrow(this::notFound);
 
-        Path path = directory.resolve(filename);
-        if (!Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) throw notFound();
+        if (!uploads.exists(filename)) throw notFound();
         MediaType type = safeContentType(file.mimeType());
         var response = ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .header("X-Content-Type-Options", "nosniff").contentType(type);
         if (MediaType.APPLICATION_OCTET_STREAM.equals(type)) {
             response.header(HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition.attachment().filename(file.nomeArquivo(), java.nio.charset.StandardCharsets.UTF_8)
+                ContentDisposition.attachment().filename(encryption.decode(file.nomeArquivo(), "arquivo.nome_arquivo", url),
+                    java.nio.charset.StandardCharsets.UTF_8)
                     .build().toString());
         }
-        return response.body(new FileSystemResource(path));
+        return response.body(new ByteArrayResource(uploads.read(filename)));
     }
 
     private MediaType safeContentType(String mime) {

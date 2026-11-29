@@ -1,6 +1,7 @@
 package com.example.demo.chat;
 
 import com.example.demo.crianca.AcessoCriancaService;
+import com.example.demo.security.DataEncryption;
 import com.example.demo.shared.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,10 +27,12 @@ import java.util.UUID;
 @RequestMapping("/api/criancas/{childId}/chat")
 public class ChatController {
     private final JdbcClient jdbc;
+    private final DataEncryption encryption;
     private final AcessoCriancaService acesso;
 
-    public ChatController(JdbcClient jdbc, AcessoCriancaService acesso) {
+    public ChatController(JdbcClient jdbc, AcessoCriancaService acesso, DataEncryption encryption) {
         this.jdbc = jdbc;
+        this.encryption = encryption;
         this.acesso = acesso;
     }
 
@@ -73,7 +76,7 @@ public class ChatController {
                 VALUES (:id, :childId, :userId, :conteudo)
                 """)
             .param("id", id).param("childId", childId).param("userId", userId)
-            .param("conteudo", text.isEmpty() ? null : text).update();
+            .param("conteudo", encryption.encode(text.isEmpty() ? null : text, "mensagens_chat.conteudo", id)).update();
         for (UUID file : files) {
             int inseridos = jdbc.sql("""
                 INSERT INTO anexos (id, url, tipo, nome_arquivo, mime_type, tamanho_bytes, mensagem_chat_id, arquivo_id)
@@ -98,10 +101,10 @@ public class ChatController {
             SELECT mensagem_chat_id, id, url, tipo, nome_arquivo FROM anexos
             WHERE mensagem_chat_id IN (:ids) ORDER BY criado_em, id
             """).param("ids", messages.stream().map(MensagemData::id).toList()).query(AttachmentData.class).list();
-        return messages.stream().map(m -> new MensagemResponse(m.id(), m.conteudo(), m.criadoEm(),
+        return messages.stream().map(m -> new MensagemResponse(m.id(), encryption.decode(m.conteudo(), "mensagens_chat.conteudo", m.id()), m.criadoEm(),
             m.remetenteId(), m.remetenteNome(), attachments.stream()
                 .filter(a -> a.mensagemChatId().equals(m.id()))
-                .map(a -> new Attachment(a.id(), a.url(), a.tipo(), a.nomeArquivo())).toList())).toList();
+                .map(a -> new Attachment(a.id(), a.url(), a.tipo(), encryption.decode(a.nomeArquivo(), "arquivo.nome_arquivo", a.url()))).toList())).toList();
     }
 
     public record MensagemRequest(@Size(max = 5000) String conteudo, @Size(max = 5) List<UUID> arquivoIds) {}

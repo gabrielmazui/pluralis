@@ -1,5 +1,6 @@
 package com.example.demo.crianca;
 
+import com.example.demo.security.DataEncryption;
 import com.example.demo.shared.CurrentUser;
 import com.example.demo.upload.FotosEnviadas;
 import com.example.demo.shared.validation.NotOlderThan;
@@ -33,10 +34,12 @@ import java.util.UUID;
 @RequestMapping("/api/criancas")
 public class CriancaController {
     private final JdbcClient jdbc;
+    private final DataEncryption encryption;
     private final AcessoCriancaService acesso;
 
-    public CriancaController(JdbcClient jdbc, AcessoCriancaService acesso) {
+    public CriancaController(JdbcClient jdbc, AcessoCriancaService acesso, DataEncryption encryption) {
         this.jdbc = jdbc;
+        this.encryption = encryption;
         this.acesso = acesso;
     }
 
@@ -53,8 +56,8 @@ public class CriancaController {
                 INSERT INTO criancas (id, nome, data_nascimento, observacoes, criado_por_id)
                 VALUES (:id, :nome, :nascimento, :observacoes, :userId)
                 """)
-            .param("id", childId).param("nome", request.nome().trim())
-            .param("nascimento", request.dataNascimento()).param("observacoes", request.observacoes())
+            .param("id", childId).param("nome", encryption.encode(request.nome().trim(), "criancas.nome", childId))
+            .param("nascimento", encryption.encode(request.dataNascimento() == null ? null : request.dataNascimento().toString(), "criancas.data_nascimento", childId)).param("observacoes", encryption.encode(request.observacoes(), "criancas.observacoes", childId))
             .param("userId", userId).update();
         jdbc.sql("""
                 INSERT INTO equipe_crianca
@@ -85,9 +88,10 @@ public class CriancaController {
                 FROM criancas c JOIN equipe_crianca ec ON ec.crianca_id = c.id
                 WHERE ec.usuario_id = :userId AND ec.status = 'ativo'
                   AND c.ativo = true AND c.excluido_em IS NULL
-                ORDER BY c.nome
                 """)
-            .param("userId", CurrentUser.id(auth)).query(CriancaResponse.class).list();
+            .param("userId", CurrentUser.id(auth)).query(StoredChild.class).list().stream().map(this::decode)
+            .sorted(java.util.Comparator.comparing(CriancaResponse::nome,
+                java.text.Collator.getInstance(java.util.Locale.forLanguageTag("pt-BR")))).toList();
     }
 
     @PutMapping("/{childId}")
@@ -114,12 +118,12 @@ public class CriancaController {
                 WHERE id = :id
                 """)
             .param("id", childId)
-            .param("nome", request.nome() != null ? request.nome().trim() : null)
-            .param("nascimento", request.dataNascimento())
+            .param("nome", encryption.encode(request.nome() != null ? request.nome().trim() : null, "criancas.nome", childId))
+            .param("nascimento", encryption.encode(request.dataNascimento() == null ? null : request.dataNascimento().toString(), "criancas.data_nascimento", childId))
             .param("fotoUrl", request.fotoUrl())
-            .param("observacoes", request.observacoes())
-            .param("diagnostico", request.diagnostico())
-            .param("cid10", request.cid10())
+            .param("observacoes", encryption.encode(request.observacoes(), "criancas.observacoes", childId))
+            .param("diagnostico", encryption.encode(request.diagnostico(), "criancas.diagnostico", childId))
+            .param("cid10", encryption.encode(request.cid10(), "criancas.cid_10", childId))
             .update();
         return get(childId, auth);
     }
@@ -128,7 +132,7 @@ public class CriancaController {
     public CriancaResponse get(@PathVariable UUID childId, Authentication auth) {
         UUID userId = CurrentUser.id(auth);
         acesso.requireMember(childId, userId);
-        return jdbc.sql("""
+        return decode(jdbc.sql("""
                 SELECT c.id, c.nome, c.data_nascimento, c.foto_url, c.observacoes,
                        c.diagnostico, c.cid_10 AS cid10,
                        ec.papel, ec.pode_publicar, ec.pode_comentar, ec.pode_ver_chat,
@@ -139,7 +143,7 @@ public class CriancaController {
                 WHERE c.id = :childId AND ec.usuario_id = :userId
                 """)
             .param("childId", childId).param("userId", userId)
-            .query(CriancaResponse.class).single();
+            .query(StoredChild.class).single());
     }
 
     @GetMapping("/{childId}/membros")
@@ -446,6 +450,25 @@ public class CriancaController {
     public record MeuVinculoRequest(
         @Nullable @Pattern(regexp = "mae|pai|outro") String relacaoResponsavel,
         @Size(max = 150) String descricaoRelacao) {}
+    private CriancaResponse decode(StoredChild row) {
+        UUID id = row.id();
+        String birth = encryption.decode(row.dataNascimento(), "criancas.data_nascimento", id);
+        return new CriancaResponse(id, encryption.decode(row.nome(), "criancas.nome", id),
+            birth == null ? null : LocalDate.parse(birth), row.fotoUrl(),
+            encryption.decode(row.observacoes(), "criancas.observacoes", id),
+            encryption.decode(row.diagnostico(), "criancas.diagnostico", id),
+            encryption.decode(row.cid10(), "criancas.cid_10", id), row.papel(),
+            row.podePublicar(), row.podeComentar(), row.podeVerChat(), row.podeGerenciarMembros(),
+            row.podeEditarCrianca(), row.coordenador(), row.relacaoResponsavel(), row.descricaoRelacao(), row.criadoEm());
+    }
+
+    private record StoredChild(UUID id, String nome, String dataNascimento, String fotoUrl,
+                               String observacoes, String diagnostico, String cid10,
+                               String papel, boolean podePublicar, boolean podeComentar,
+                               boolean podeVerChat, boolean podeGerenciarMembros, boolean podeEditarCrianca,
+                               boolean coordenador, String relacaoResponsavel, String descricaoRelacao,
+                               OffsetDateTime criadoEm) {}
+
     public record CriancaResponse(UUID id, String nome, LocalDate dataNascimento, String fotoUrl,
                                   String observacoes, String diagnostico, String cid10,
                                   String papel, boolean podePublicar, boolean podeComentar,

@@ -31,7 +31,7 @@ class PeiControllerTest {
         when(auth.getName()).thenReturn(user.toString());
         when(access.requireProfessional(child, user)).thenThrow(
             new ResponseStatusException(HttpStatus.FORBIDDEN));
-        var controller = new PeiController(jdbc, access);
+        var controller = new PeiController(jdbc, access, mock(com.example.demo.security.DataEncryption.class));
         assertThrows(ResponseStatusException.class, () -> controller.list(child, 2026, 2, auth));
         verifyNoInteractions(jdbc);
     }

@@ -30,7 +30,7 @@ class PeiDocumentoControllerTest {
         var child = UUID.randomUUID(); var user = UUID.randomUUID();
         when(auth.getName()).thenReturn(user.toString());
         when(access.requireProfessional(child, user)).thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
-        var controller = new PeiDocumentoController(jdbc, access, new ObjectMapper());
+        var controller = new PeiDocumentoController(jdbc, access, new ObjectMapper(), new com.example.demo.security.DataEncryption(new byte[32]));
         assertThrows(ResponseStatusException.class, () -> controller.get(child, 2026, 2, auth));
         assertThrows(ResponseStatusException.class, () -> controller.save(child, 2026, 2, new PeiDocumentoController.Document(0,List.of()),auth));
         verifyNoInteractions(jdbc);
@@ -42,7 +42,7 @@ class PeiDocumentoControllerTest {
         when(query.update()).thenReturn(0);
         var auth = mock(Authentication.class);
         when(auth.getName()).thenReturn(UUID.randomUUID().toString());
-        var controller = new PeiDocumentoController(jdbc, mock(AcessoCriancaService.class), new ObjectMapper());
+        var controller = new PeiDocumentoController(jdbc, mock(AcessoCriancaService.class), new ObjectMapper(), new com.example.demo.security.DataEncryption(new byte[32]));
         var error = assertThrows(ResponseStatusException.class, () -> controller.save(UUID.randomUUID(),2026,2,new PeiDocumentoController.Document(3,List.of()),auth));
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         verify(query).param("version",3L);

@@ -26,6 +26,12 @@ desenvolvimento da criança.
 
 ### Docker
 
+Na primeira execução do backend, gere a chave local de dados uma única vez:
+
+```bash
+node scripts/create-data-key.mjs
+```
+
 * Docker Desktop
 
 ---
