@@ -26,13 +26,8 @@ desenvolvimento da criança.
 
 ### Docker
 
-Na primeira execução do backend, gere a chave local de dados uma única vez:
-
-```bash
-node scripts/create-data-key.mjs
-```
-
 * Docker Desktop
+* Node.js para gerar a chave local na primeira execução
 
 ---
 
@@ -51,52 +46,36 @@ pluralis/
 
 ## Docker
 
-### Subir frontend e backend
+### Abrir no localhost
 
-Na raiz do projeto:
+Com o Docker Desktop aberto, execute na raiz do projeto. No PowerShell:
 
-```bash
-docker compose up --build
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+node scripts/create-data-key.mjs
 ```
 
-Esse comando cria as imagens, instala as dependências do frontend e do backend
-dentro dos containers e inicia todos os serviços. As dependências instaladas no
-Docker não são instaladas no ambiente local.
+Se você acabou de criar o `.env`, substitua o valor de exemplo de
+`JWT_SECRET` por um segredo aleatório. Para gerar um valor no terminal:
 
-Para subir em segundo plano:
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+No Linux ou macOS, o equivalente à cópia acima é
+`test -f .env || cp .env.example .env`. Se já tem um `.env` funcional e
+dados existentes, mantenha a chave de criptografia e as credenciais do banco.
+
+Depois suba o ambiente de desenvolvimento:
 
 ```bash
 docker compose up -d --build
 ```
 
-### Link público temporário (Cloudflare)
-
-Com o Docker Desktop aberto, execute na raiz:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
-docker compose -f docker-compose.yml -f docker-compose.tunnel.yml logs tunnel
-```
-
-Abra o endereço `https://...trycloudflare.com` exibido nos logs. O frontend
-encaminha `/api` ao backend. O link funciona enquanto o PC e os containers
-estiverem ligados e pode mudar ao reiniciar o túnel. É um acesso público ao
-ambiente de demonstração, que contém usuários de teste criados pelo seed.
-
-Para permitir login pelo endereço público, defina `TUNNEL_ORIGIN=https://...trycloudflare.com`
-no `.env` com o endereço dos logs e aplique:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --no-deps backend
-```
-
-Atualize essa variável sempre que o endereço do túnel mudar.
-
-Para desligar apenas o acesso público:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.tunnel.yml stop tunnel
-```
+Abra **http://localhost:4200**. O Docker instala as dependências dentro das
+imagens e inicia PostgreSQL, Spring, Angular e os dados de demonstração.
+Para abrir em localhost, basta o Compose padrão. O passo de publicação com
+HTTPS está no [README do backend](backend/README.md#publicar-com-https).
 
 ### Parar os containers
 
@@ -136,7 +115,8 @@ Para rodar o Angular sem Docker:
 
 ```bash
 cd frontend
-ng serve
+npm ci
+npm start
 ```
 
 A aplicação estará disponível em:
@@ -149,18 +129,9 @@ http://localhost:4200
 
 ## Backend — Spring Boot
 
-Para rodar o Spring Boot sem Docker:
-
-```bash
-cd backend
-gradlew bootRun
-```
-
-O backend estará disponível em:
-
-```text
-http://localhost:8080
-```
+Para rodar o Spring Boot sem Docker, siga as [instruções de execução local
+do backend](backend/README.md#executar-o-backend-localmente). O backend usa
+`http://localhost:8080`.
 
 ---
 
@@ -229,16 +200,7 @@ fvm flutter run
 
 ## Execução recomendada
 
-Para desenvolvimento completo usando Docker:
-
-```bash
-docker compose up --build
-```
-
-Depois acessar:
-
-* Frontend: `http://localhost:4200`
-* Backend: `http://localhost:8080`
+Para desenvolvimento completo usando Docker, siga [Abrir no localhost](#abrir-no-localhost).
 
 O Flutter deve ser executado separadamente com:
 

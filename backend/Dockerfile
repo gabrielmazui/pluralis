@@ -2,7 +2,8 @@ FROM eclipse-temurin:21-jdk
 
 WORKDIR /app
 
-COPY gradlew settings.gradle build.gradle ./
+COPY --chmod=755 gradlew ./
+COPY settings.gradle build.gradle ./
 COPY gradle ./gradle
 
 # Download Gradle distribution and all dependencies at build time

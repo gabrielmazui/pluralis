@@ -12,11 +12,7 @@ Wrapper.
 
 ## Executar com Docker
 
-Na raiz do projeto, copie `.env.example` para `.env`, troque `JWT_SECRET` e execute:
-
-```bash
-docker compose up --build
-```
+Siga [Abrir no localhost](../README.md#abrir-no-localhost) no README principal.
 
 ## Executar o backend localmente
 
@@ -27,7 +23,9 @@ execute na raiz do projeto:
 docker compose up -d postgres
 ```
 
-Depois, entre na pasta do backend e inicie a aplicação.
+Depois, disponibilize `DATA_ENCRYPTION_KEY` no ambiente do processo Java e use
+as credenciais do seu PostgreSQL. A execução direta do Spring não lê o `.env`
+do Compose automaticamente. Entre na pasta do backend e inicie a aplicação.
 
 No Windows:
 

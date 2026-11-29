@@ -1,4 +1,4 @@
-{$PLURALIS_DOMAIN} {
+{$PLURALIS_ORIGIN_SCHEME}{$PLURALIS_DOMAIN} {
     @api path /api /api/*
     handle @api {
         reverse_proxy backend:8080
@@ -9,4 +9,11 @@
         try_files {path} /index.html
         file_server
     }
+}
+
+{$PLURALIS_ORIGIN_SCHEME}www.{$PLURALIS_DOMAIN} {
+    redir /entrar https://{$PLURALIS_DOMAIN}/login 302
+
+    root * /srv-publico
+    file_server
 }
