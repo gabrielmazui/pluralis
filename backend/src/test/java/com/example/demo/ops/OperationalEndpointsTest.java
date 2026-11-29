@@ -4,6 +4,7 @@ import com.example.demo.auth.JwtAuthenticationFilter;
 import com.example.demo.auth.JwtRevocations;
 import com.example.demo.auth.JwtService;
 import com.example.demo.auth.LogoutController;
+import com.example.demo.auth.SessionCookie;
 import com.example.demo.auth.UsuarioDetailsService;
 import com.example.demo.config.SecurityConfig;
 import com.example.demo.shared.ApiErrorController;
@@ -82,8 +83,12 @@ class OperationalEndpointsTest {
         String other = jwt.create(user);
         assertEquals(200, client.send(request("/api/info", token).GET().build(),
             HttpResponse.BodyHandlers.discarding()).statusCode());
-        assertEquals(204, client.send(request("/api/auth/logout", token)
+        assertEquals(403, client.send(request("/api/auth/logout", token)
             .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+        var logout = client.send(request("/api/auth/logout", token).header("X-XSRF-TOKEN", "csrf-test")
+            .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.discarding());
+        assertEquals(204, logout.statusCode());
+        assertTrue(logout.headers().firstValue("Set-Cookie").orElseThrow().contains("Max-Age=0"));
         assertEquals(401, client.send(request("/api/info", token).GET().build(),
             HttpResponse.BodyHandlers.discarding()).statusCode());
         assertEquals(200, client.send(request("/api/info", other).GET().build(),
@@ -96,7 +101,7 @@ class OperationalEndpointsTest {
 
     private HttpRequest.Builder request(String path, String token) {
         return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-            .header("Authorization", "Bearer " + token);
+            .header("Cookie", "caa_session=" + token + "; XSRF-TOKEN=csrf-test");
     }
 
     @Test void diagnosticsAreNotExposedByDefault() throws Exception {
@@ -122,7 +127,7 @@ class OperationalEndpointsTest {
     @SpringBootConfiguration
     @EnableAutoConfiguration(excludeName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
     @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtService.class,
-        ApiErrorController.class, LogoutController.class})
+        ApiErrorController.class, LogoutController.class, SessionCookie.class})
     static class App {
         @Bean UsuarioDetailsService users() { return mock(UsuarioDetailsService.class); }
         @Bean JwtRevocations revocations() {

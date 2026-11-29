@@ -7,6 +7,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -31,19 +34,21 @@ public class AuthController {
     private final PasswordEncoder encoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwt;
+    private final SessionCookie sessionCookie;
 
     public AuthController(JdbcClient jdbc, PasswordEncoder encoder,
-                          AuthenticationManager authenticationManager, JwtService jwt) {
+                          AuthenticationManager authenticationManager, JwtService jwt, SessionCookie sessionCookie) {
         this.jdbc = jdbc;
         this.encoder = encoder;
         this.authenticationManager = authenticationManager;
         this.jwt = jwt;
+        this.sessionCookie = sessionCookie;
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    public TokenResponse register(@Valid @RequestBody RegisterRequest request) {
+    public TokenResponse register(@Valid @RequestBody RegisterRequest request, HttpServletResponse response) {
         UUID id = UUID.randomUUID();
         String userType = normalizeUserType(request.tipoUsuario());
         String specialty = normalizedSpecialty(request.especialidade());
@@ -63,11 +68,11 @@ public class AuthController {
             .param("especialidade", "profissional".equals(userType) ? specialty : null)
             .param("registro", request.registroProfissional())
             .update();
-        return tokenFor(id);
+        return tokenFor(id, response);
     }
 
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
         try {
             authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
                 request.email().trim(), request.senha()));
@@ -77,7 +82,7 @@ public class AuthController {
         UUID id = jdbc.sql("SELECT id FROM usuarios WHERE lower(email) = lower(:email)")
             .param("email", request.email().trim())
             .query(UUID.class).single();
-        return tokenFor(id);
+        return tokenFor(id, response);
     }
 
     @GetMapping("/me")
@@ -85,8 +90,19 @@ public class AuthController {
         return user(CurrentUser.id(authentication));
     }
 
-    private TokenResponse tokenFor(UUID userId) {
-        return new TokenResponse(jwt.create(userId), "Bearer", jwt.expiresInSeconds(), user(userId));
+    @GetMapping("/csrf")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void csrf(CsrfToken token, HttpServletResponse response) {
+        token.getToken();
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+    }
+
+    private TokenResponse tokenFor(UUID userId, HttpServletResponse response) {
+        UsuarioResponse usuario = user(userId);
+        response.addHeader(HttpHeaders.SET_COOKIE,
+            sessionCookie.create(jwt.create(userId), jwt.expiresInSeconds()).toString());
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        return new TokenResponse(jwt.expiresInSeconds(), usuario);
     }
 
     private UsuarioResponse user(UUID id) {
@@ -107,7 +123,7 @@ public class AuthController {
         @Size(max = 100) String registroProfissional) {}
 
     public record LoginRequest(@NotBlank @Email String email, @NotBlank String senha) {}
-    public record TokenResponse(String accessToken, String tokenType, long expiresIn, UsuarioResponse usuario) {}
+    public record TokenResponse(long expiresIn, UsuarioResponse usuario) {}
     public record UsuarioResponse(UUID id, String nome, String email, String tipoUsuario,
                                   String especialidade, String registroProfissional, String fotoUrl) {}
 

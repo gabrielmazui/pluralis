@@ -22,9 +22,16 @@ until curl -fsS --max-time 4 -o /dev/null "$BASE/health/readiness"; do
   sleep 2
 done
 
+COOKIE_JAR=$(mktemp)
+trap 'rm -f "$COOKIE_JAR"' EXIT
+curl -fsS --cookie-jar "$COOKIE_JAR" -o /dev/null "$BASE/auth/csrf"
+CSRF=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$COOKIE_JAR")
+: "${CSRF:?Não foi possível obter o token CSRF}"
+
 # O Compose executa este script a cada nova subida. Se o usuário principal já
 # autentica, os dados iniciais já foram carregados e não devem ser duplicados.
 if curl -fsS -o /dev/null -X POST "$BASE/auth/login" \
+  --cookie "XSRF-TOKEN=$CSRF" -H "X-XSRF-TOKEN: $CSRF" \
   -H "Content-Type: application/json; charset=utf-8" \
   --data-binary '{"email":"ana@caa.dev","senha":"senha123"}' 2>/dev/null; then
   log "Seed já aplicado; nada a fazer."
@@ -40,7 +47,7 @@ json_child_id() {
 }
 
 # ─────────────────────────────────────────────
-# Register or login a user; returns token
+# Register or login a user; returns the session cookie value
 # ─────────────────────────────────────────────
 auth() {
   local nome="$1" email="$2" senha="$3" tipo="$4" especialidade="${5:-}"
@@ -51,6 +58,7 @@ auth() {
 
   local res
   res=$(curl -s -w "\n%{http_code}" -X POST "$BASE/auth/register" \
+    --cookie "XSRF-TOKEN=$CSRF" --cookie-jar "$COOKIE_JAR" -H "X-XSRF-TOKEN: $CSRF" \
     -H "Content-Type: application/json; charset=utf-8" --data-binary "$payload")
   local code
   code=$(echo "$res" | tail -1)
@@ -59,25 +67,28 @@ auth() {
 
   if [[ "$code" == "201" ]]; then
     log "Registered: $email"
-    echo "$body" | json_field accessToken
   elif [[ "$code" == "409" ]]; then
     warn "$email already exists, logging in..."
-    body=$(curl -s -X POST "$BASE/auth/login" \
+    curl -fsS -o /dev/null -X POST "$BASE/auth/login" \
+      --cookie "XSRF-TOKEN=$CSRF" --cookie-jar "$COOKIE_JAR" -H "X-XSRF-TOKEN: $CSRF" \
       -H "Content-Type: application/json; charset=utf-8" \
-      --data-binary "{\"email\":\"$email\",\"senha\":\"$senha\"}")
-    echo "$body" | json_field accessToken
+      --data-binary "{\"email\":\"$email\",\"senha\":\"$senha\"}"
   else
     echo -e "${RED}Auth failed for $email: $code $body${NC}" >&2
     exit 1
   fi
+  local session
+  session=$(awk '$6 == "caa_session" { print $7 }' "$COOKIE_JAR")
+  : "${session:?O servidor não enviou o cookie da sessão}"
+  printf '%s\n' "$session"
 }
 
 post() {
   local token="$1" method="$2" path="$3" data="$4"
-  curl -s -X "$method" "$BASE$path" \
+  printf '%s' "$data" | curl -s -X "$method" "$BASE$path" \
     -H "Content-Type: application/json; charset=utf-8" \
-    -H "Authorization: Bearer $token" \
-    --data-binary "$data"
+    --cookie "caa_session=$token; XSRF-TOKEN=$CSRF" -H "X-XSRF-TOKEN: $CSRF" \
+    --data-binary @-
 }
 
 # ─────────────────────────────────────────────
@@ -89,15 +100,15 @@ TOKEN_BRUNO=$(auth "Bruno Lima"  "bruno@caa.dev" "senha123" "profissional" "Psic
 TOKEN_CARLA=$(auth "Carla Matos" "carla@caa.dev" "senha123" "responsavel")
 TOKEN_DIEGO=$(auth "Diego Ramos" "diego@caa.dev" "senha123" "responsavel")
 
-USER_ANA_ID=$(curl -s -H "Authorization: Bearer $TOKEN_ANA" "$BASE/auth/me" | json_field id)
-USER_BRUNO_ID=$(curl -s -H "Authorization: Bearer $TOKEN_BRUNO" "$BASE/auth/me" | json_field id)
+USER_ANA_ID=$(curl -s --cookie "caa_session=$TOKEN_ANA" "$BASE/auth/me" | json_field id)
+USER_BRUNO_ID=$(curl -s --cookie "caa_session=$TOKEN_BRUNO" "$BASE/auth/me" | json_field id)
 log "Ana ID: $USER_ANA_ID | Bruno ID: $USER_BRUNO_ID"
 
 # ─────────────────────────────────────────────
 # Criança: Sofia
 # ─────────────────────────────────────────────
 log "=== Criando Sofia ==="
-SOFIA_ID=$(curl -s -H "Authorization: Bearer $TOKEN_ANA" "$BASE/criancas" | json_child_id Sofia)
+SOFIA_ID=$(curl -s --cookie "caa_session=$TOKEN_ANA" "$BASE/criancas" | json_child_id Sofia)
 if [[ -z "$SOFIA_ID" ]]; then
   SOFIA=$(post "$TOKEN_ANA" POST "/criancas" \
     '{"nome":"Sofia","dataNascimento":"2018-03-15","observacoes":"Sofia foi diagnosticada com TEA grau 2 aos 3 anos. Utiliza CAA com pranchas PECS e está em processo de aquisição de fala funcional. Gosta muito de música e atividades sensoriais."}')
@@ -118,7 +129,7 @@ log "Membros de Sofia adicionados"
 # Criança: Miguel
 # ─────────────────────────────────────────────
 log "=== Criando Miguel ==="
-MIGUEL_ID=$(curl -s -H "Authorization: Bearer $TOKEN_ANA" "$BASE/criancas" | json_child_id Miguel)
+MIGUEL_ID=$(curl -s --cookie "caa_session=$TOKEN_ANA" "$BASE/criancas" | json_child_id Miguel)
 if [[ -z "$MIGUEL_ID" ]]; then
   MIGUEL=$(post "$TOKEN_ANA" POST "/criancas" \
     '{"nome":"Miguel","dataNascimento":"2020-07-22","observacoes":"Miguel tem síndrome de Down e está no 1º ano do ensino fundamental inclusivo. Comunicativo e sociável, está ampliando o vocabulário funcional com suporte de CAA digital."}')

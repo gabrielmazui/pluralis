@@ -65,11 +65,31 @@ No Linux ou macOS:
 
 ## Autenticação
 
-As rotas autenticadas recebem o cabeçalho:
+O login e o cadastro enviam o JWT no cookie `caa_session`, com `HttpOnly`.
+O login tem duração de 8 horas por padrão (`JWT_EXPIRATION_MINUTES=480`).
+Antes de fazer uma requisição que altera dados, obtenha o cookie
+`XSRF-TOKEN` em `GET /api/auth/csrf` e envie seu valor no cabeçalho
+`X-XSRF-TOKEN`. O Angular faz isso com o suporte nativo a XSRF.
+`POST /api/auth/logout` revoga o JWT no banco e expira o cookie de sessão.
+
+Clientes que já possuem um JWT também podem usar este cabeçalho:
 
 ```text
 Authorization: Bearer <accessToken>
 ```
+
+Para publicar com HTTPS, configure `CAA_DOMAIN`, `POSTGRES_PASSWORD` e um
+`JWT_SECRET` aleatório no ambiente do Compose. A partir da raiz do projeto,
+use um projeto separado do ambiente de desenvolvimento:
+
+```sh
+docker compose -p caa-prod -f docker-compose.yml -f docker-compose.production.yml up -d --build
+```
+
+Aponte o DNS do domínio para o servidor e permita o acesso às portas 80 e 443.
+O Caddy serve o Angular, obtém o certificado TLS e encaminha `/api` ao Spring.
+O Spring e o PostgreSQL ficam acessíveis pela rede interna. O seed de
+demonstração fica inativo por padrão, e o cookie exige HTTPS.
 
 ## Rotas iniciais
 
@@ -107,11 +127,13 @@ Teste a saúde sem login:
 curl -i http://localhost:8080/api/health/readiness
 ```
 
-Para consultar diagnósticos, use o token recebido no login:
+Para consultar diagnósticos no navegador, entre no frontend e abra
+`/api/info` ou `/api/metrics` na mesma origem. No terminal, use um
+arquivo temporário de cookies que recebeu a sessão no login:
 
 ```bash
-curl -H "Authorization: Bearer SEU_TOKEN" http://localhost:8080/api/info
-curl -H "Authorization: Bearer SEU_TOKEN" http://localhost:8080/api/metrics
+curl --cookie cookies.txt http://localhost:8080/api/info
+curl --cookie cookies.txt http://localhost:8080/api/metrics
 ```
 
 As informações de build são geradas pelo Gradle em `bootRun` e `bootJar`.

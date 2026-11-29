@@ -10,7 +10,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError(err => {
       if (err.status === 401) {
-        if (!req.url.endsWith('/auth/logout')) auth.clearSession();
+        if (auth.isLoggedIn() && !req.url.includes('/auth/')) auth.clearSession();
       } else if (err.status >= 500) {
         toast.error('Erro inesperado. Tente novamente.');
       }

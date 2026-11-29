@@ -9,8 +9,6 @@ export interface Usuario {
 }
 
 export interface AuthResponse {
-  accessToken: string;
-  tokenType: string;
   expiresIn: number;
   usuario: Usuario;
 }

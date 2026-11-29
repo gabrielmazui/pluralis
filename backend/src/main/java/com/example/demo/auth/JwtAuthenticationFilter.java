@@ -26,11 +26,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")
+        String token = SessionCookie.token(request);
+        if (token != null
             && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                String token = header.substring(7);
                 var userId = jwt.subject(token);
                 if (!revocations.contains(token)) {
                     var authentication = new UsernamePasswordAuthenticationToken(
