@@ -10,8 +10,10 @@ export class ChatService {
     return `${environment.apiUrl}/criancas/${criancaId}/chat`;
   }
 
-  list(criancaId: string, limit = 50) {
-    return this.http.get<Mensagem[]>(this.base(criancaId), { params: { limit } });
+  list(criancaId: string, limit = 50, before?: string) {
+    const params: Record<string, string | number> = { limit };
+    if (before) params['before'] = before;
+    return this.http.get<Mensagem[]>(this.base(criancaId), { params });
   }
 
   send(criancaId: string, req: MensagemRequest) {

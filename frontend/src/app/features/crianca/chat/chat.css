@@ -4,7 +4,7 @@
 .conversation-heading { min-width: 0; flex: 1; }
 .conversation-heading h2 { font-size: .95rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conversation-heading span { display: block; color: #80738f; font-size: .7rem; margin-top: 2px; }
-.conversation-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 28px 24px; }
+.conversation-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 12px 28px 24px; }
 .conversation-messages { display: flex; flex-direction: column; max-width: 850px; min-height: 100%; margin: auto; }
 .conversation-messages.is-empty { align-items: center; justify-content: center; }
 .conversation-start { font-size: .85rem; color: #887895; }
@@ -22,6 +22,7 @@
 .message-text { font-size: .82rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-time { display: block; text-align: right; font-size: .57rem; line-height: 1.3; color: #9687a3; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .own .message-time { color: #8a709e; }
+.message-receipt { margin-left: .2rem; color: #6946a0; font-weight: 800; }
 .message-media { display: flex; flex-direction: column; gap: 8px; width: min(370px, 55vw); margin-top: 5px; }
 .conversation-footer { flex-shrink: 0; padding: 14px 28px 20px; background: #f6f3f8; }
 .conversation-composer { max-width: 850px; margin: 0 auto; border: 1px solid #e2d9ec; border-radius: 23px; background: #fff; padding: 7px; box-shadow: 0 5px 22px #39214e06; transition: border-color 220ms ease, box-shadow 220ms ease; }

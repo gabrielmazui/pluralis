@@ -39,9 +39,10 @@ public class ChatController {
     @GetMapping
     public List<MensagemResponse> list(@PathVariable UUID childId,
                                        @RequestParam(defaultValue = "50") int limit,
+                                       @RequestParam(required = false) UUID before,
                                        Authentication auth) {
         UUID userId = CurrentUser.id(auth);
-        var member = acesso.requireProfessional(childId, userId);
+        var member = acesso.requireMember(childId, userId);
         if (!member.podeVerChat()) throw new org.springframework.web.server.ResponseStatusException(
             HttpStatus.FORBIDDEN, "Você não pode acessar o chat");
         return enrich(jdbc.sql("""
@@ -49,9 +50,18 @@ public class ChatController {
                        COALESCE(u.nome, 'Usuário removido') AS remetente_nome
                 FROM mensagens_chat m LEFT JOIN usuarios u ON u.id = m.remetente_id
                 WHERE m.crianca_id = :childId AND m.excluido_em IS NULL
-                ORDER BY m.criado_em DESC LIMIT :limit
+                  AND (:professional OR NOT m.somente_profissionais)
+                  AND (CAST(:before AS uuid) IS NULL OR (m.criado_em, m.id) < (
+                      SELECT cursor_message.criado_em, cursor_message.id
+                      FROM mensagens_chat cursor_message
+                      WHERE cursor_message.crianca_id = :childId AND cursor_message.id = :before
+                        AND (:professional OR NOT cursor_message.somente_profissionais)
+                  ))
+                ORDER BY m.criado_em DESC, m.id DESC LIMIT :limit
                 """)
-            .param("childId", childId).param("limit", Math.clamp(limit, 1, 100))
+            .param("childId", childId).param("professional", member.profissional())
+            .param("before", before)
+            .param("limit", Math.clamp(limit, 1, 250))
             .query(MensagemData.class).list());
     }
 
@@ -62,7 +72,7 @@ public class ChatController {
                                   @Valid @RequestBody MensagemRequest request,
                                   Authentication auth) {
         UUID userId = CurrentUser.id(auth);
-        var member = acesso.requireProfessional(childId, userId);
+        var member = acesso.requireMember(childId, userId);
         if (!member.podeVerChat()) throw new org.springframework.web.server.ResponseStatusException(
             HttpStatus.FORBIDDEN, "Você não pode acessar o chat");
         String text = request.conteudo() == null ? "" : request.conteudo().trim();

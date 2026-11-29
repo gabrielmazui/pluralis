@@ -72,7 +72,7 @@ public class CriancaController {
             .param("relacao", "responsavel".equals(type) ? request.relacaoResponsavel() : null)
             .param("descricaoRelacao", "responsavel".equals(type)
                 ? trimmedOrNull(request.descricaoRelacao()) : null)
-            .param("chat", "profissional".equals(type)).update();
+            .param("chat", true).update();
         return get(childId, auth);
     }
 
@@ -221,7 +221,7 @@ public class CriancaController {
             .param("relacao", professional ? null : request.relacaoResponsavel())
             .param("descricaoFuncao", professional ? trimmedOrNull(request.descricaoFuncao()) : null)
             .param("descricaoRelacao", professional ? null : trimmedOrNull(request.descricaoRelacao()))
-            .param("chat", professional).param("gerencia", canManageMembers)
+            .param("chat", true).param("gerencia", canManageMembers)
             .param("actorId", actorId).update();
         return jdbc.sql("""
                 SELECT u.id, u.nome, u.tipo_usuario, u.especialidade, u.foto_url,

@@ -20,11 +20,19 @@ export class FeedService {
     return this.http.post<Registro>(this.base(criancaId), req);
   }
 
+  delete(criancaId: string, registroId: string) {
+    return this.http.delete<void>(`${this.base(criancaId)}/${registroId}`);
+  }
+
   getComentarios(criancaId: string, registroId: string) {
     return this.http.get<Comentario[]>(`${this.base(criancaId)}/${registroId}/comentarios`);
   }
 
   addComentario(criancaId: string, registroId: string, req: ComentarioRequest) {
     return this.http.post<Comentario>(`${this.base(criancaId)}/${registroId}/comentarios`, req);
+  }
+
+  deleteComentario(criancaId: string, registroId: string, comentarioId: string) {
+    return this.http.delete<void>(`${this.base(criancaId)}/${registroId}/comentarios/${comentarioId}`);
   }
 }

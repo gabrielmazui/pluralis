@@ -76,7 +76,11 @@
         {{ registro().totalComentarios }}
       </span>
       <span class="flex-1"></span>
-      <span class="text-xs text-primary/60 font-medium">Ver post →</span>
+      @if (canDelete()) {
+        <button type="button" class="btn btn-ghost btn-xs text-error" [disabled]="deleting()"
+          (click)="$event.stopPropagation(); deleteRequested.emit()">Excluir registro</button>
+      }
+      <span class="text-xs text-primary/60 font-medium">Ver registro →</span>
     </div>
   </div>
 </article>

@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -108,6 +109,24 @@ public class FeedController {
         return enrichWithAnexos(List.of(findRegistroData(id))).getFirst();
     }
 
+    @DeleteMapping("/{registroId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID childId, @PathVariable UUID registroId, Authentication auth) {
+        UUID userId = CurrentUser.id(auth);
+        var member = acesso.requireMember(childId, userId);
+        requireVisiblePost(childId, registroId, member.profissional());
+
+        int removed = jdbc.sql("""
+                UPDATE registros SET excluido_em = now()
+                WHERE id = :id AND crianca_id = :childId AND autor_id = :userId
+                  AND excluido_em IS NULL
+                """)
+            .param("id", registroId).param("childId", childId).param("userId", userId).update();
+        if (removed == 0) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas o autor pode excluir o registro");
+        }
+    }
+
     @GetMapping("/{registroId}/comentarios")
     public List<ComentarioResponse> comments(@PathVariable UUID childId,
                                              @PathVariable UUID registroId,
@@ -149,6 +168,24 @@ public class FeedController {
                 FROM comentarios c JOIN usuarios u ON u.id = c.autor_id WHERE c.id = :id
                 """)
             .param("id", id).query(ComentarioResponse.class).single());
+    }
+
+    @DeleteMapping("/{registroId}/comentarios/{comentarioId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteComment(@PathVariable UUID childId, @PathVariable UUID registroId,
+                              @PathVariable UUID comentarioId, Authentication auth) {
+        UUID userId = CurrentUser.id(auth);
+        var member = acesso.requireMember(childId, userId);
+        requireVisiblePost(childId, registroId, member.profissional());
+        int removed = jdbc.sql("""
+                UPDATE comentarios SET excluido_em = now()
+                WHERE id = :id AND registro_id = :registroId AND autor_id = :userId
+                  AND excluido_em IS NULL
+                """)
+            .param("id", comentarioId).param("registroId", registroId).param("userId", userId).update();
+        if (removed == 0) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas o autor pode excluir o comentário");
+        }
     }
 
     private ComentarioResponse decodeComment(ComentarioResponse row) {

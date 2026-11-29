@@ -39,6 +39,7 @@ export class FeedComponent implements AfterViewInit {
   newContent = signal('');
   newVisibilidade = signal<Visibilidade>('todos');
   posting = signal(false);
+  deleting = signal<string | null>(null);
   selectedPost = signal<Registro | null>(null);
   attachments = signal<Arquivo[]>([]);
 
@@ -105,10 +106,27 @@ export class FeedComponent implements AfterViewInit {
     this.attachments.update(list => list.filter(a => a.id !== id));
   }
 
-  onCommented(registroId: string) {
+  updateCommentCount(registroId: string, change: number) {
     this.registros.update(list =>
-      list.map(r => r.id === registroId ? { ...r, totalComentarios: r.totalComentarios + 1 } : r)
+      list.map(r => r.id === registroId ? { ...r, totalComentarios: Math.max(0, r.totalComentarios + change) } : r)
     );
+  }
+
+  deleteRegistro(registro: Registro) {
+    const id = this.crianca()?.id;
+    if (!id || this.deleting() || registro.autorId !== this.auth.currentUser()?.id) return;
+    if (!window.confirm('Excluir este registro?')) return;
+    this.deleting.set(registro.id);
+    this.feedService.delete(id, registro.id).subscribe({
+      next: () => {
+        this.deleting.set(null);
+        if (this.crianca()?.id === id) this.loadFeed();
+      },
+      error: () => {
+        this.deleting.set(null);
+        this.toast.error('Não foi possível excluir o registro.');
+      },
+    });
   }
 
   post() {

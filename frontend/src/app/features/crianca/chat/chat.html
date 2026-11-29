@@ -12,8 +12,14 @@
   } @else if (loadError()) {
     <div class="conversation-empty"><p>Não foi possível carregar a conversa.</p><button class="btn btn-ghost btn-sm" (click)="loadMessages()">Tentar novamente</button></div>
   } @else {
-    <div #messageList class="conversation-scroll scrollbar-calm">
+    <div #messageList class="conversation-scroll scrollbar-calm" (scroll)="onMessageScroll($event)">
       <div class="conversation-messages" [class.is-empty]="!mensagens().length">
+        @if (hasOlder()) {
+          <button type="button" class="btn btn-ghost btn-sm self-center" [disabled]="loadingOlder()"
+            (click)="loadOlder()">
+            {{ loadingOlder() ? 'Carregando mensagens…' : olderLoadError() ? 'Tentar carregar novamente' : 'Carregar mensagens antigas' }}
+          </button>
+        }
         @if (!mensagens().length) {
           <p class="conversation-start">Inicie uma conversa</p>
         }
@@ -44,7 +50,13 @@
                   }
                 </div>
               }
-              <time class="message-time" [attr.datetime]="m.criadoEm">{{ timeLabel(m.criadoEm) }}</time>
+              <div class="message-time">
+                <time [attr.datetime]="m.criadoEm">{{ timeLabel(m.criadoEm) }}</time>
+                @if (isOwn(m)) {
+                  <span class="message-receipt" role="img" aria-label="Recebida pelo servidor"
+                    title="Recebida pelo servidor">✓</span>
+                }
+              </div>
             </div>
           </div>
         }
@@ -70,10 +82,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
           </button>
           <textarea #composer rows="1" class="composer-input" placeholder="Escreva uma mensagem"
-            [disabled]="sending()" maxlength="5000" [ngModel]="newMessage()" (ngModelChange)="newMessage.set($event)"
+            [readOnly]="sending()" maxlength="5000" [ngModel]="newMessage()" (ngModelChange)="newMessage.set($event)"
             (input)="resizeComposer(composer)" (keydown)="onKeydown($event)" aria-label="Mensagem"></textarea>
-          <button type="button" class="composer-send" (click)="send()"
-            [disabled]="sending() || uploading() || capturing() || (!newMessage().trim() && !attachments().length)" aria-label="Enviar mensagem">
+          <button type="button" class="composer-send" (mousedown)="$event.preventDefault()" (click)="send()"
+            [disabled]="sending() || coolingDown() || uploading() || capturing() || (!newMessage().trim() && !attachments().length)" aria-label="Enviar mensagem">
             @if (sending()) { <span class="loading loading-spinner loading-xs"></span> }
             @else { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 12 14-7-4 14-4-5-6-2Z" stroke-linejoin="round"/><path d="m11 14 8-9"/></svg> }
           </button>
@@ -87,6 +99,7 @@
           <span class="composer-limits">5 arquivos · 50 MB cada · gravações até 2 min</span>
         </div>
         @if (uploading()) { <p class="composer-status" role="status">Enviando anexos…</p> }
+        <span class="sr-only" role="status">{{ sendStatus() }}</span>
       </div>
     </footer>
   }

@@ -16,6 +16,9 @@ export class PostCardComponent {
   registro = input.required<Registro>();
   crianca = input.required<Crianca>();
   openDetail = output<Registro>();
+  canDelete = input(false);
+  deleting = input(false);
+  deleteRequested = output<void>();
 
   images = computed(() => (this.registro().anexos ?? []).filter(a => a.tipo === 'imagem'));
   audios = computed(() => (this.registro().anexos ?? []).filter(a => a.tipo === 'audio'));

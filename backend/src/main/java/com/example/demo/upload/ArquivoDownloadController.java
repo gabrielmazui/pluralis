@@ -37,7 +37,7 @@ public class ArquivoDownloadController {
                     FROM criancas c WHERE c.foto_url = :url
                     UNION ALL
                     SELECT COALESCE(r.crianca_id, m.crianca_id),
-                           m.id IS NOT NULL OR r.visibilidade = 'profissionais',
+                           COALESCE(m.somente_profissionais, r.visibilidade = 'profissionais'),
                            m.id IS NOT NULL,
                            r.excluido_em IS NULL AND m.excluido_em IS NULL AND co.excluido_em IS NULL
                     FROM anexos x

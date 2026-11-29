@@ -28,18 +28,6 @@ curl -fsS --cookie-jar "$COOKIE_JAR" -o /dev/null "$BASE/auth/csrf"
 CSRF=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$COOKIE_JAR")
 : "${CSRF:?Não foi possível obter o token CSRF}"
 
-# O Compose executa este script a cada nova subida. Se o usuário principal já
-# autentica, os dados iniciais já foram carregados e não devem ser duplicados.
-for email in ana@pluralis.test ana@caa.dev; do
-  if curl -fsS -o /dev/null -X POST "$BASE/auth/login" \
-    --cookie "XSRF-TOKEN=$CSRF" -H "X-XSRF-TOKEN: $CSRF" \
-    -H "Content-Type: application/json; charset=utf-8" \
-    --data-binary "{\"email\":\"$email\",\"senha\":\"senha123\"}" 2>/dev/null; then
-    log "Seed já aplicado; nada a fazer."
-    exit 0
-  fi
-done
-
 json_field() {
   node -e 'let input=""; process.stdin.setEncoding("utf8"); process.stdin.on("data", chunk => input += chunk); process.stdin.on("end", () => { const value = JSON.parse(input)[process.argv[1]]; process.stdout.write(value == null ? "" : String(value)); });' "$1"
 }
@@ -93,6 +81,72 @@ post() {
     --data-binary @-
 }
 
+seed_miguel_chat() {
+  log "=== Chat de Miguel ==="
+  local members
+  members=$(curl -fsS --cookie "pluralis_session=$TOKEN_ANA" "$BASE/criancas/$MIGUEL_ID/membros")
+  if ! node -e 'process.exit(JSON.parse(process.argv[1]).some(m => m.nome === "Diego Ramos" && m.status === "ativo") ? 0 : 1)' "$members"; then
+    post "$TOKEN_ANA" POST "/criancas/$MIGUEL_ID/membros" \
+      '{"email":"diego@pluralis.test","papel":"responsavel","relacaoResponsavel":"pai"}' > /dev/null
+  fi
+  local history message token author
+  history=$(curl -fsS --cookie "pluralis_session=$TOKEN_ANA" "$BASE/criancas/$MIGUEL_ID/chat?limit=250")
+  local -a pending
+  local generated
+  generated=$(printf '%s' "$history" | node -e '
+    const history = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    const existing = new Set(history.map(message => message.conteudo));
+    const activities = ["no recreio", "na leitura", "na aula de artes", "no lanche", "na roda de conversa",
+      "na biblioteca", "na hora do jogo", "na atividade em dupla", "na aula de música", "na chegada à escola"];
+    const phrases = ["pedir ajuda", "escolher uma atividade", "convidar um colega", "pedir uma pausa", "contar o que fez"];
+    let session = 0;
+    for (const phrase of phrases) for (const activity of activities) {
+      session++;
+      const messages = [
+        `ANA:Encontro ${session}. Hoje vamos treinar como ${phrase} ${activity}. Como podemos preparar o Miguel?`,
+        `CARLA:Encontro ${session}. Vou praticar com ele em casa antes da atividade e deixar os símbolos à mão.`,
+        `BRUNO:Encontro ${session}. Vou dar tempo para ele responder e registrar quando conseguir ${phrase} sem ajuda.`,
+        `DIEGO:Encontro ${session}. Depois da escola pergunto como foi ${activity} e conto aqui o que ele quiser compartilhar.`
+      ];
+      for (const message of messages) {
+        if (!existing.has(message.slice(message.indexOf(":") + 1))) console.log(message);
+      }
+    }
+  ')
+  if [[ -z "$generated" ]]; then return; fi
+  mapfile -t pending <<< "$generated"
+  for message in "${pending[@]}"; do
+    author="${message%%:*}"
+    case "$author" in
+      ANA) token="$TOKEN_ANA" ;;
+      BRUNO) token="$TOKEN_BRUNO" ;;
+      CARLA) token="$TOKEN_CARLA" ;;
+      DIEGO) token="$TOKEN_DIEGO" ;;
+    esac
+    curl -fsS -o /dev/null -X POST "$BASE/criancas/$MIGUEL_ID/chat" \
+      -H "Content-Type: application/json; charset=utf-8" \
+      --cookie "pluralis_session=$token; XSRF-TOKEN=$CSRF" -H "X-XSRF-TOKEN: $CSRF" \
+      --data-binary "{\"conteudo\":\"${message#*:}\"}"
+  done
+}
+
+EXISTING_SEED_EMAIL=""
+# Detecta instalações de demonstração existentes para atualizar apenas o chat.
+for email in ana@pluralis.test ana@caa.dev; do
+  if curl -fsS -o /dev/null -X POST "$BASE/auth/login" \
+    --cookie "XSRF-TOKEN=$CSRF" -H "X-XSRF-TOKEN: $CSRF" \
+    -H "Content-Type: application/json; charset=utf-8" \
+    --data-binary "{\"email\":\"$email\",\"senha\":\"senha123\"}" 2>/dev/null; then
+    EXISTING_SEED_EMAIL="$email"
+    break
+  fi
+done
+
+if [[ "$EXISTING_SEED_EMAIL" == "ana@caa.dev" ]]; then
+  log "Seed legado detectado."
+  exit 0
+fi
+
 # ─────────────────────────────────────────────
 # Users
 # ─────────────────────────────────────────────
@@ -101,6 +155,14 @@ TOKEN_ANA=$(auth "Ana Souza"   "ana@pluralis.test"   "senha123" "profissional" "
 TOKEN_BRUNO=$(auth "Bruno Lima"  "bruno@pluralis.test" "senha123" "profissional" "Psicopedagogia")
 TOKEN_CARLA=$(auth "Carla Matos" "carla@pluralis.test" "senha123" "responsavel")
 TOKEN_DIEGO=$(auth "Diego Ramos" "diego@pluralis.test" "senha123" "responsavel")
+
+if [[ -n "$EXISTING_SEED_EMAIL" ]]; then
+  MIGUEL_ID=$(curl -fsS --cookie "pluralis_session=$TOKEN_ANA" "$BASE/criancas" | json_child_id Miguel)
+  if [[ -n "$MIGUEL_ID" ]]; then
+    seed_miguel_chat
+    exit 0
+  fi
+fi
 
 USER_ANA_ID=$(curl -s --cookie "pluralis_session=$TOKEN_ANA" "$BASE/auth/me" | json_field id)
 USER_BRUNO_ID=$(curl -s --cookie "pluralis_session=$TOKEN_BRUNO" "$BASE/auth/me" | json_field id)
@@ -274,25 +336,7 @@ for msg in \
     post "$T" POST "/criancas/$SOFIA_ID/chat" "{\"conteudo\":\"$MESSAGE\"}" > /dev/null
 done
 
-log "=== Chat de Miguel ==="
-for msg in \
-  "ANA:Bruno, como Miguel está se saindo na nova turma?" \
-  "BRUNO:Melhor do que esperava! A professora regente está sendo muito acolhedora." \
-  "ANA:Ótimo. Precisamos alinhar as metas do PEI com ela também." \
-  "BRUNO:Já conversei informalmente. Ela topou participar de uma reunião de planejamento." \
-  "ANA:Perfeito. Posso marcar para a próxima quinta às 14h?" \
-  "BRUNO:Topo! Vou confirmar com ela. Vamos incluir a Carla na reunião também?" \
-  "ANA:Sim, acho fundamental a família estar presente. Mando convite para ela." \
-  "BRUNO:Combinado. Lembrar de trazer o portfólio de comunicação dele."; do
-    TOKEN_VAR="${msg%%:*}"
-    MESSAGE="${msg#*:}"
-    if [[ "$TOKEN_VAR" == "ANA" ]]; then
-      T="$TOKEN_ANA"
-    else
-      T="$TOKEN_BRUNO"
-    fi
-    post "$T" POST "/criancas/$MIGUEL_ID/chat" "{\"conteudo\":\"$MESSAGE\"}" > /dev/null
-done
+seed_miguel_chat
 
 # ─────────────────────────────────────────────
 # PEI de Sofia
