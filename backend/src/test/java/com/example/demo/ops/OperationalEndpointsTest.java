@@ -101,7 +101,7 @@ class OperationalEndpointsTest {
 
     private HttpRequest.Builder request(String path, String token) {
         return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-            .header("Cookie", "caa_session=" + token + "; XSRF-TOKEN=csrf-test");
+            .header("Cookie", "pluralis_session=" + token + "; XSRF-TOKEN=csrf-test");
     }
 
     @Test void diagnosticsAreNotExposedByDefault() throws Exception {

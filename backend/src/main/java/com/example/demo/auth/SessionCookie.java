@@ -10,7 +10,7 @@ import java.time.Duration;
 
 @Component
 public class SessionCookie {
-    public static final String NAME = "caa_session";
+    public static final String NAME = "pluralis_session";
     private final boolean secure;
 
     public SessionCookie(@Value("${app.session.cookie-secure}") boolean secure) {

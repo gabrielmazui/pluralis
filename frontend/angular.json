@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "angular": {
+    "pluralis": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -66,10 +66,10 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "angular:build:production"
+              "buildTarget": "pluralis:build:production"
             },
             "development": {
-              "buildTarget": "angular:build:development"
+              "buildTarget": "pluralis:build:development"
             }
           },
           "defaultConfiguration": "development"

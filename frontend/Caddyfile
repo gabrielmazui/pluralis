@@ -1,4 +1,4 @@
-{$CAA_DOMAIN} {
+{$PLURALIS_DOMAIN} {
     @api path /api /api/*
     handle @api {
         reverse_proxy backend:8080

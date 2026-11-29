@@ -1,4 +1,4 @@
-# app
+# Pluralis para Flutter
 
 A new Flutter project.
 

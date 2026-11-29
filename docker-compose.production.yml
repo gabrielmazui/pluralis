@@ -6,7 +6,7 @@ services:
     ports: !reset []
     environment:
       SESSION_COOKIE_SECURE: "true"
-      CORS_ALLOWED_ORIGINS: https://${CAA_DOMAIN:?Defina CAA_DOMAIN}
+      CORS_ALLOWED_ORIGINS: https://${PLURALIS_DOMAIN:-${CAA_DOMAIN:?Defina PLURALIS_DOMAIN}}
       SERVER_FORWARD_HEADERS_STRATEGY: framework
 
   seed:
@@ -16,7 +16,7 @@ services:
     build:
       dockerfile: Dockerfile.production
     environment:
-      CAA_DOMAIN: ${CAA_DOMAIN:?Defina CAA_DOMAIN}
+      PLURALIS_DOMAIN: ${PLURALIS_DOMAIN:-${CAA_DOMAIN:?Defina PLURALIS_DOMAIN}}
     ports: !override
       - "80:80"
       - "443:443"

@@ -30,13 +30,15 @@ CSRF=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$COOKIE_JAR")
 
 # O Compose executa este script a cada nova subida. Se o usuário principal já
 # autentica, os dados iniciais já foram carregados e não devem ser duplicados.
-if curl -fsS -o /dev/null -X POST "$BASE/auth/login" \
-  --cookie "XSRF-TOKEN=$CSRF" -H "X-XSRF-TOKEN: $CSRF" \
-  -H "Content-Type: application/json; charset=utf-8" \
-  --data-binary '{"email":"ana@caa.dev","senha":"senha123"}' 2>/dev/null; then
-  log "Seed já aplicado; nada a fazer."
-  exit 0
-fi
+for email in ana@pluralis.test ana@caa.dev; do
+  if curl -fsS -o /dev/null -X POST "$BASE/auth/login" \
+    --cookie "XSRF-TOKEN=$CSRF" -H "X-XSRF-TOKEN: $CSRF" \
+    -H "Content-Type: application/json; charset=utf-8" \
+    --data-binary "{\"email\":\"$email\",\"senha\":\"senha123\"}" 2>/dev/null; then
+    log "Seed já aplicado; nada a fazer."
+    exit 0
+  fi
+done
 
 json_field() {
   node -e 'let input=""; process.stdin.setEncoding("utf8"); process.stdin.on("data", chunk => input += chunk); process.stdin.on("end", () => { const value = JSON.parse(input)[process.argv[1]]; process.stdout.write(value == null ? "" : String(value)); });' "$1"
@@ -78,7 +80,7 @@ auth() {
     exit 1
   fi
   local session
-  session=$(awk '$6 == "caa_session" { print $7 }' "$COOKIE_JAR")
+  session=$(awk '$6 == "pluralis_session" { print $7 }' "$COOKIE_JAR")
   : "${session:?O servidor não enviou o cookie da sessão}"
   printf '%s\n' "$session"
 }
@@ -87,7 +89,7 @@ post() {
   local token="$1" method="$2" path="$3" data="$4"
   printf '%s' "$data" | curl -s -X "$method" "$BASE$path" \
     -H "Content-Type: application/json; charset=utf-8" \
-    --cookie "caa_session=$token; XSRF-TOKEN=$CSRF" -H "X-XSRF-TOKEN: $CSRF" \
+    --cookie "pluralis_session=$token; XSRF-TOKEN=$CSRF" -H "X-XSRF-TOKEN: $CSRF" \
     --data-binary @-
 }
 
@@ -95,20 +97,20 @@ post() {
 # Users
 # ─────────────────────────────────────────────
 log "=== Criando usuários ==="
-TOKEN_ANA=$(auth "Ana Souza"   "ana@caa.dev"   "senha123" "profissional" "Fonoaudiologia")
-TOKEN_BRUNO=$(auth "Bruno Lima"  "bruno@caa.dev" "senha123" "profissional" "Psicopedagogia")
-TOKEN_CARLA=$(auth "Carla Matos" "carla@caa.dev" "senha123" "responsavel")
-TOKEN_DIEGO=$(auth "Diego Ramos" "diego@caa.dev" "senha123" "responsavel")
+TOKEN_ANA=$(auth "Ana Souza"   "ana@pluralis.test"   "senha123" "profissional" "Fonoaudiologia")
+TOKEN_BRUNO=$(auth "Bruno Lima"  "bruno@pluralis.test" "senha123" "profissional" "Psicopedagogia")
+TOKEN_CARLA=$(auth "Carla Matos" "carla@pluralis.test" "senha123" "responsavel")
+TOKEN_DIEGO=$(auth "Diego Ramos" "diego@pluralis.test" "senha123" "responsavel")
 
-USER_ANA_ID=$(curl -s --cookie "caa_session=$TOKEN_ANA" "$BASE/auth/me" | json_field id)
-USER_BRUNO_ID=$(curl -s --cookie "caa_session=$TOKEN_BRUNO" "$BASE/auth/me" | json_field id)
+USER_ANA_ID=$(curl -s --cookie "pluralis_session=$TOKEN_ANA" "$BASE/auth/me" | json_field id)
+USER_BRUNO_ID=$(curl -s --cookie "pluralis_session=$TOKEN_BRUNO" "$BASE/auth/me" | json_field id)
 log "Ana ID: $USER_ANA_ID | Bruno ID: $USER_BRUNO_ID"
 
 # ─────────────────────────────────────────────
 # Criança: Sofia
 # ─────────────────────────────────────────────
 log "=== Criando Sofia ==="
-SOFIA_ID=$(curl -s --cookie "caa_session=$TOKEN_ANA" "$BASE/criancas" | json_child_id Sofia)
+SOFIA_ID=$(curl -s --cookie "pluralis_session=$TOKEN_ANA" "$BASE/criancas" | json_child_id Sofia)
 if [[ -z "$SOFIA_ID" ]]; then
   SOFIA=$(post "$TOKEN_ANA" POST "/criancas" \
     '{"nome":"Sofia","dataNascimento":"2018-03-15","observacoes":"Sofia foi diagnosticada com TEA grau 2 aos 3 anos. Utiliza CAA com pranchas PECS e está em processo de aquisição de fala funcional. Gosta muito de música e atividades sensoriais."}')
@@ -118,18 +120,18 @@ log "Sofia ID: $SOFIA_ID"
 
 # Membros de Sofia
 post "$TOKEN_ANA" POST "/criancas/$SOFIA_ID/membros" \
-  "{\"email\":\"bruno@caa.dev\",\"papel\":\"profissional\",\"funcaoProfissional\":\"terapeuta\",\"descricaoFuncao\":\"Atendimento psicopedagógico às terças e quintas\"}" > /dev/null
+  "{\"email\":\"bruno@pluralis.test\",\"papel\":\"profissional\",\"funcaoProfissional\":\"terapeuta\",\"descricaoFuncao\":\"Atendimento psicopedagógico às terças e quintas\"}" > /dev/null
 post "$TOKEN_ANA" POST "/criancas/$SOFIA_ID/membros" \
-  "{\"email\":\"carla@caa.dev\",\"papel\":\"responsavel\",\"relacaoResponsavel\":\"mae\"}" > /dev/null
+  "{\"email\":\"carla@pluralis.test\",\"papel\":\"responsavel\",\"relacaoResponsavel\":\"mae\"}" > /dev/null
 post "$TOKEN_ANA" POST "/criancas/$SOFIA_ID/membros" \
-  "{\"email\":\"diego@caa.dev\",\"papel\":\"responsavel\",\"relacaoResponsavel\":\"pai\"}" > /dev/null
+  "{\"email\":\"diego@pluralis.test\",\"papel\":\"responsavel\",\"relacaoResponsavel\":\"pai\"}" > /dev/null
 log "Membros de Sofia adicionados"
 
 # ─────────────────────────────────────────────
 # Criança: Miguel
 # ─────────────────────────────────────────────
 log "=== Criando Miguel ==="
-MIGUEL_ID=$(curl -s --cookie "caa_session=$TOKEN_ANA" "$BASE/criancas" | json_child_id Miguel)
+MIGUEL_ID=$(curl -s --cookie "pluralis_session=$TOKEN_ANA" "$BASE/criancas" | json_child_id Miguel)
 if [[ -z "$MIGUEL_ID" ]]; then
   MIGUEL=$(post "$TOKEN_ANA" POST "/criancas" \
     '{"nome":"Miguel","dataNascimento":"2020-07-22","observacoes":"Miguel tem síndrome de Down e está no 1º ano do ensino fundamental inclusivo. Comunicativo e sociável, está ampliando o vocabulário funcional com suporte de CAA digital."}')
@@ -138,9 +140,9 @@ fi
 log "Miguel ID: $MIGUEL_ID"
 
 post "$TOKEN_ANA" POST "/criancas/$MIGUEL_ID/membros" \
-  "{\"email\":\"bruno@caa.dev\",\"papel\":\"profissional\",\"funcaoProfissional\":\"professor\",\"descricaoFuncao\":\"Professor de apoio na escola\"}" > /dev/null
+  "{\"email\":\"bruno@pluralis.test\",\"papel\":\"profissional\",\"funcaoProfissional\":\"professor\",\"descricaoFuncao\":\"Professor de apoio na escola\"}" > /dev/null
 post "$TOKEN_ANA" POST "/criancas/$MIGUEL_ID/membros" \
-  "{\"email\":\"carla@caa.dev\",\"papel\":\"responsavel\"}" > /dev/null
+  "{\"email\":\"carla@pluralis.test\",\"papel\":\"responsavel\"}" > /dev/null
 log "Membros de Miguel adicionados"
 
 # ─────────────────────────────────────────────
@@ -353,5 +355,5 @@ post "$TOKEN_ANA" POST "/criancas/$MIGUEL_ID/glossario" \
 log ""
 log "✅ Seed concluído!"
 log "   Acesse o frontend em http://localhost:4200"
-log "   Login: ana@caa.dev / senha123 (profissional)"
-log "   Login: carla@caa.dev / senha123 (responsável)"
+log "   Login: ana@pluralis.test / senha123 (profissional)"
+log "   Login: carla@pluralis.test / senha123 (responsável)"

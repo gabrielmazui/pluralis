@@ -1,4 +1,4 @@
-# Backend — CAA Integrador
+# Backend — Pluralis
 
 API REST em Spring Boot com autenticação JWT e autorização por vínculo com cada criança.
 
@@ -45,8 +45,8 @@ cd backend
 
 O backend estará disponível em `http://localhost:8080`.
 
-Por padrão, a execução local usa o banco `caa_db`, usuário `caa_user` e senha
-`caa_password` em `localhost:5432`. Esses valores podem ser alterados pelas
+Por padrão, a execução local usa o banco `pluralis_db`, usuário `pluralis_user` e senha
+`pluralis_password` em `localhost:5432`. Esses valores podem ser alterados pelas
 variáveis `DB_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD` e `JWT_SECRET`.
 
 ## Testes
@@ -65,7 +65,7 @@ No Linux ou macOS:
 
 ## Autenticação
 
-O login e o cadastro enviam o JWT no cookie `caa_session`, com `HttpOnly`.
+O login e o cadastro enviam o JWT no cookie `pluralis_session`, com `HttpOnly`.
 O login tem duração de 8 horas por padrão (`JWT_EXPIRATION_MINUTES=480`).
 Antes de fazer uma requisição que altera dados, obtenha o cookie
 `XSRF-TOKEN` em `GET /api/auth/csrf` e envie seu valor no cabeçalho
@@ -78,18 +78,25 @@ Clientes que já possuem um JWT também podem usar este cabeçalho:
 Authorization: Bearer <accessToken>
 ```
 
-Para publicar com HTTPS, configure `CAA_DOMAIN`, `POSTGRES_PASSWORD` e um
+Para publicar com HTTPS, configure `PLURALIS_DOMAIN`, `POSTGRES_PASSWORD` e um
 `JWT_SECRET` aleatório no ambiente do Compose. A partir da raiz do projeto,
 use um projeto separado do ambiente de desenvolvimento:
 
 ```sh
-docker compose -p caa-prod -f docker-compose.yml -f docker-compose.production.yml up -d --build
+docker compose -p pluralis-prod -f docker-compose.yml -f docker-compose.production.yml up -d --build
 ```
 
 Aponte o DNS do domínio para o servidor e permita o acesso às portas 80 e 443.
 O Caddy serve o Angular, obtém o certificado TLS e encaminha `/api` ao Spring.
 O Spring e o PostgreSQL ficam acessíveis pela rede interna. O seed de
 demonstração fica inativo por padrão, e o cookie exige HTTPS.
+
+Se já existe uma instalação, mantenha o nome do projeto Compose e as
+credenciais do banco que ela usa para continuar acessando os mesmos volumes.
+O nome antigo da variável de domínio, `CAA_DOMAIN`, ainda é aceito.
+Para executar o Spring localmente com um banco criado antes da troca de nome,
+informe os valores anteriores em `DB_URL`, `POSTGRES_USER` e
+`POSTGRES_PASSWORD`.
 
 ## Rotas iniciais
 

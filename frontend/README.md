@@ -1,4 +1,4 @@
-# Frontend — CAA Integrador
+# Frontend — Pluralis
 
 Interface web desenvolvida com Angular, Tailwind CSS e DaisyUI.
 

@@ -1,6 +1,6 @@
 -- Global glossary terms (crianca_id IS NULL, require direct DB insert)
 -- Run with:
---   docker compose exec -T postgres psql -U caa_user -d caa_db < scripts/seed_extras.sql
+--   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < scripts/seed_extras.sql
 
 INSERT INTO termos_glossario (id, crianca_id, termo, definicao, criado_por_id, criado_em, atualizado_em)
 SELECT
@@ -18,7 +18,12 @@ FROM (VALUES
   ('Comunicação Funcional', 'Comunicação que serve a um propósito real no cotidiano da pessoa, como pedir, recusar, comentar, cumprimentar — em oposição a respostas treinadas sem generalização.'),
   ('Habilidade Adaptativa', 'Conjunto de competências práticas, sociais e conceituais necessárias para funcionar de forma independente no dia a dia, como higiene, uso de dinheiro e comunicação social.')
 ) AS t(termo, definicao)
-JOIN usuarios u ON u.email = 'ana@caa.dev'
+CROSS JOIN (
+  SELECT id FROM usuarios
+  WHERE email IN ('ana@pluralis.test', 'ana@caa.dev')
+  ORDER BY (email = 'ana@pluralis.test') DESC
+  LIMIT 1
+) u
 WHERE NOT EXISTS (
   SELECT 1 FROM termos_glossario tg WHERE tg.crianca_id IS NULL AND LOWER(tg.termo) = LOWER(t.termo)
 );

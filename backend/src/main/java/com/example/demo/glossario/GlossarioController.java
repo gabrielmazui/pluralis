@@ -38,7 +38,7 @@ public class GlossarioController {
         acesso.requireMember(childId, CurrentUser.id(auth));
         return jdbc.sql("""
                 SELECT t.id, t.termo, t.definicao, (t.crianca_id IS NULL) AS global,
-                       COALESCE(u.nome, 'Equipe CAA') AS criado_por_nome,
+                       COALESCE(u.nome, 'Equipe Pluralis') AS criado_por_nome,
                        editor.nome AS editado_por_nome,
                        t.criado_em, t.atualizado_em
                 FROM termos_glossario t

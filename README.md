@@ -1,4 +1,8 @@
-# CAA Integrador
+# Pluralis
+
+Rede intersetorial de apoio ao desenvolvimento da criança. O Pluralis aproxima
+família, escola e profissionais para compartilhar registros e acompanhar o
+desenvolvimento da criança.
 
 ## Requisitos
 
@@ -29,7 +33,7 @@
 ## Estrutura
 
 ```text
-caa-integrador/
+pluralis/
 ├── app/                 # Flutter
 ├── frontend/            # Angular
 ├── backend/             # Spring Boot
