@@ -12,6 +12,10 @@ services:
   seed:
     profiles: [demo]
 
+  backup:
+    volumes:
+      - ${PRODUCTION_BACKUP_DIR:-./backups-production}:/backups
+
   frontend:
     build:
       dockerfile: Dockerfile.production

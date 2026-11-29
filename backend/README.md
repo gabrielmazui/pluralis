@@ -111,7 +111,59 @@ subir a nova versão. O aplicativo verifica a chave ao iniciar. Cópias antigas
 e o histórico físico do banco (como WAL, snapshots e backups anteriores) não
 são reescritos por essa migração. Mantenha esses meios protegidos ou restaure
 uma exportação nova em armazenamento protegido conforme a política do ambiente.
-O projeto não agenda backups.
+
+## Backup diário
+
+O serviço `backup` faz a primeira cópia ao subir e, depois, uma por dia
+às 00h UTC (21h do dia anterior em Brasília). Cada pasta de data UTC
+contém um dump do PostgreSQL e um arquivo compactado dos uploads. Se
+uma cópia falhar, o serviço tenta novamente em cinco minutos.
+
+Gere um par de chaves com `age-keygen -o pluralis-backup.key` em um
+local protegido fora do repositório. No `.env`, configure
+`BACKUP_AGE_RECIPIENT` com a chave **pública** exibida pelo comando
+e adicione `backup` a `COMPOSE_PROFILES`. Depois execute
+`docker compose up -d backup`, acrescentando os mesmos argumentos
+`-p` e `-f` usados na instalação, se houver. Use
+`docker compose logs backup` para ver o resultado.
+
+Defina `BACKUP_DIR` para escolher a pasta no host. O padrão é
+`./backups`. Com `docker-compose.production.yml`, use
+`PRODUCTION_BACKUP_DIR` (padrão `./backups-production`) para manter
+as cópias de produção em uma pasta própria. Restrinja o acesso e mantenha uma cópia
+em outro dispositivo ou armazenamento protegido e acompanhe o espaço.
+O serviço mantém as sete cópias diárias completas mais recentes. Depois
+que a oitava fica pronta, ele remove a mais antiga. Se a cópia do dia
+falhar, as anteriores são preservadas.
+Para desativar, execute `docker compose --profile backup stop backup`
+e remova `backup` de `COMPOSE_PROFILES`.
+
+O script usa `pg_dump --format=custom` para obter uma cópia consistente do
+banco e, em seguida, lê o volume de uploads montado somente para leitura.
+Os dois fluxos passam pelo `age` antes de serem gravados no host. A pasta
+final só aparece quando ambos os arquivos estão prontos. O banco e os
+uploads são capturados em momentos diferentes. Para uma cópia coordenada
+antes de uma migração, interrompa as gravações durante toda a operação.
+
+Para testar uma restauração, use outra instalação Compose com um banco
+e um volume de uploads vazios, o backend e o seed parados, e a
+`DATA_ENCRYPTION_KEY` original. Em um shell Bash, com `age` instalado,
+execute a partir da raiz do projeto, ajustando os caminhos e os
+argumentos Compose para apontar para a instalação de teste:
+
+```bash
+set -o pipefail
+docker compose up -d --wait postgres
+age -d -i /caminho/seguro/pluralis-backup.key /caminho/backup/postgres.dump.age |
+  docker compose exec -T postgres sh -c 'pg_restore --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+age -d -i /caminho/seguro/pluralis-backup.key /caminho/backup/uploads.tar.gz.age |
+  docker compose run --rm -T --no-deps --entrypoint tar backend -xzf - -C /var/uploads
+```
+
+Só prossiga se ambos os comandos de restauração terminarem com sucesso.
+Suba o backend e confirme que registros e anexos abrem. Guarde a chave
+privada do `age` e a `DATA_ENCRYPTION_KEY` fora do backup, em local
+protegido, pois ambas são necessárias para recuperar os dados.
 
 ## Publicar com HTTPS
 
