@@ -30,19 +30,35 @@ services:
       MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
       MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-true}
       UPLOADS_DIR: /var/uploads
+      TRANSCRIPTION_URL: ${TRANSCRIPTION_URL-http://transcriber:8090}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?Configure a chave no .env com node scripts/create-data-key.mjs}
     volumes:
       - uploads:/var/uploads
+    networks:
+      - default
+      - transcription
     ports:
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
+      transcriber:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "-o", "/dev/null", "http://localhost:8080/api/health/readiness"]
       interval: 5s
       timeout: 5s
       retries: 20
+
+  transcriber:
+    build: ./scripts/transcription
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - transcription
 
   backup:
     profiles: [backup]
@@ -85,3 +101,7 @@ services:
 volumes:
   postgres_data:
   uploads:
+
+networks:
+  transcription:
+    internal: true

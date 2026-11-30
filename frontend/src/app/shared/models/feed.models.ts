@@ -9,7 +9,7 @@ export interface Anexo {
 
 export interface Registro {
   id: string;
-  conteudo: string;
+  conteudo: string | null;
   visibilidade: Visibilidade;
   fixado: boolean;
   criadoEm: string;

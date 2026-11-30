@@ -112,6 +112,26 @@ e o histórico físico do banco (como WAL, snapshots e backups anteriores) não
 são reescritos por essa migração. Mantenha esses meios protegidos ou restaure
 uma exportação nova em armazenamento protegido conforme a política do ambiente.
 
+## Transcrição de áudio
+
+No player de um áudio anexado a um registro ou ao chat, clique em
+**Transcrição → Gerar transcrição**. O backend enfileira a solicitação no
+PostgreSQL e consulta o resultado em segundo plano. Áudios de até 15 minutos
+e 50 MB podem ser transcritos, inclusive anexos que já existiam.
+
+O serviço `transcriber` do Compose usa faster-whisper e o modelo Whisper
+multilíngue `base` em CPU. A imagem baixa o modelo durante o build. Em
+execução, o serviço usa uma rede interna e não expõe porta no host.
+O áudio é aberto pelo backend e enviado ao transcritor nessa rede, sem
+envio a um provedor externo. O texto fica criptografado no banco com
+a mesma chave dos uploads e segue as mesmas permissões do áudio.
+
+O texto é vinculado ao ID do arquivo. Solicitações repetidas usam a mesma
+transcrição. Para iniciar o backend fora do Compose com geração habilitada,
+configure `TRANSCRIPTION_URL` com o endereço de um transcritor acessível
+apenas pelo backend. Sem essa variável, transcrições existentes continuam
+disponíveis e a geração fica desativada.
+
 ## Backup diário
 
 O serviço `backup` faz a primeira cópia ao subir e, depois, uma por dia

@@ -11,13 +11,14 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { Arquivo, Anexo } from '../../../shared/models/feed.models';
 import { FileUploadComponent } from '../../../shared/components/file-upload/file-upload';
 import { MediaCaptureComponent } from '../../../shared/components/media-capture/media-capture';
+import { VoiceRecorderComponent } from '../../../shared/components/voice-recorder/voice-recorder';
 import { MediaPlayerComponent } from '../../../shared/components/media-player/media-player';
 import { MediaGalleryComponent } from '../../../shared/components/media-gallery/media-gallery';
 import { AvatarComponent } from '../../../shared/components/avatar/avatar';
 import { ToastService } from '../../../shared/services/toast.service';
 
 @Component({
-  imports: [PrivateMediaDirective, FormsModule, LoadingSpinnerComponent, FileUploadComponent, MediaCaptureComponent, MediaPlayerComponent, MediaGalleryComponent, AvatarComponent],
+  imports: [PrivateMediaDirective, FormsModule, LoadingSpinnerComponent, FileUploadComponent, MediaCaptureComponent, VoiceRecorderComponent, MediaPlayerComponent, MediaGalleryComponent, AvatarComponent],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
   host: { class: 'flex flex-col flex-1 min-h-0' },
@@ -47,6 +48,8 @@ export class ChatComponent implements AfterViewChecked {
   attachments = signal<Arquivo[]>([]);
   uploading = signal(false);
   capturing = signal(false);
+  voicing = signal(false);
+  hasDraft = computed(() => !!this.newMessage().trim() || this.attachments().length > 0);
   showTools = signal(false);
   loadError = signal(false);
   private timeFormat = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -81,6 +84,10 @@ export class ChatComponent implements AfterViewChecked {
     this.attachments.update(items => [...items, file]);
   }
   removeAttachment(id: string) { this.attachments.update(items => items.filter(a => a.id !== id)); }
+  sendVoice(file: Arquivo) {
+    this.addAttachment(file);
+    this.send();
+  }
   private shouldScroll = false;
   private scrollAfterPrepend?: { top: number; height: number };
 
@@ -171,7 +178,7 @@ export class ChatComponent implements AfterViewChecked {
   send() {
     const id = this.criancaId();
     const text = this.newMessage().trim();
-    if (!id || this.sending() || this.coolingDown() || this.uploading() || this.capturing()
+    if (!id || this.sending() || this.coolingDown() || this.uploading() || this.capturing() || this.voicing()
       || (!text && !this.attachments().length)) return;
     this.composer?.nativeElement.focus({ preventScroll: true });
     this.sending.set(true);

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/uploads")
@@ -19,15 +20,51 @@ public class ArquivoDownloadController {
     private final JdbcClient jdbc;
     private final EncryptedUploads uploads;
     private final DataEncryption encryption;
+    private final TranscricoesAudio transcricoes;
 
-    public ArquivoDownloadController(JdbcClient jdbc, EncryptedUploads uploads, DataEncryption encryption) {
+    public ArquivoDownloadController(JdbcClient jdbc, EncryptedUploads uploads, DataEncryption encryption,
+                                     TranscricoesAudio transcricoes) {
         this.jdbc = jdbc;
         this.uploads = uploads;
         this.encryption = encryption;
+        this.transcricoes = transcricoes;
     }
 
     @GetMapping("/{filename}")
     public ResponseEntity<Resource> download(@PathVariable String filename, Authentication auth) throws IOException {
+        var file = requireFile(filename, auth);
+        String url = "/api/uploads/" + filename;
+        MediaType type = safeContentType(file.mimeType());
+        var response = ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .header("X-Content-Type-Options", "nosniff").contentType(type);
+        if (MediaType.APPLICATION_OCTET_STREAM.equals(type)) {
+            response.header(HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment().filename(encryption.decode(file.nomeArquivo(), "arquivo.nome_arquivo", url),
+                    java.nio.charset.StandardCharsets.UTF_8)
+                    .build().toString());
+        }
+        return response.body(new ByteArrayResource(uploads.read(filename)));
+    }
+
+    @GetMapping("/{filename}/transcricao")
+    public ResponseEntity<TranscricoesAudio.Transcricao> transcription(@PathVariable String filename, Authentication auth) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(transcricoes.get(requireLinkedAudio(filename, auth)));
+    }
+
+    @PostMapping("/{filename}/transcricao")
+    public ResponseEntity<TranscricoesAudio.Transcricao> requestTranscription(@PathVariable String filename, Authentication auth) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(transcricoes.request(requireLinkedAudio(filename, auth)));
+    }
+
+    private UUID requireLinkedAudio(String filename, Authentication auth) {
+        var file = requireFile(filename, auth);
+        if (!file.vinculado() || !"audio".equals(safeContentType(file.mimeType()).getType())) throw notFound();
+        return file.id();
+    }
+
+    private Arquivo requireFile(String filename, Authentication auth) {
         if (!EncryptedUploads.validFilename(filename)) throw notFound();
         String url = "/api/uploads/" + filename;
         var file = jdbc.sql("""
@@ -46,7 +83,7 @@ public class ArquivoDownloadController {
                     LEFT JOIN mensagens_chat m ON m.id = x.mensagem_chat_id
                     WHERE x.url = :url
                 )
-                SELECT a.mime_type, a.nome_arquivo FROM arquivos a
+                SELECT a.id, a.mime_type, a.nome_arquivo, a.vinculado FROM arquivos a
                 JOIN usuarios u ON u.id = :usuario AND u.ativo AND u.excluido_em IS NULL
                 WHERE a.url = :url AND (
                     (EXISTS (SELECT 1 FROM usos) AND NOT EXISTS (
@@ -72,16 +109,7 @@ public class ArquivoDownloadController {
             .query(Arquivo.class).optional().orElseThrow(this::notFound);
 
         if (!uploads.exists(filename)) throw notFound();
-        MediaType type = safeContentType(file.mimeType());
-        var response = ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .header("X-Content-Type-Options", "nosniff").contentType(type);
-        if (MediaType.APPLICATION_OCTET_STREAM.equals(type)) {
-            response.header(HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition.attachment().filename(encryption.decode(file.nomeArquivo(), "arquivo.nome_arquivo", url),
-                    java.nio.charset.StandardCharsets.UTF_8)
-                    .build().toString());
-        }
-        return response.body(new ByteArrayResource(uploads.read(filename)));
+        return file;
     }
 
     private MediaType safeContentType(String mime) {
@@ -102,5 +130,5 @@ public class ArquivoDownloadController {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Arquivo não encontrado");
     }
 
-    private record Arquivo(String mimeType, String nomeArquivo) {}
+    private record Arquivo(UUID id, String mimeType, String nomeArquivo, boolean vinculado) {}
 }

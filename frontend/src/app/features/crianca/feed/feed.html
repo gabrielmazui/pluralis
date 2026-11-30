@@ -36,9 +36,16 @@
                     <img [appMediaSrc]="a.url" [alt]="a.nomeArquivo" class="h-20 w-20 object-cover rounded-lg border border-base-200" />
                   } @else {
                     <div class="h-20 w-32 flex flex-col items-center justify-center gap-1 bg-base-200 rounded-lg border border-base-200 px-2">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-base-content/50" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/>
-                      </svg>
+                      @if (a.tipo === 'audio') {
+                        <svg class="h-7 w-7 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <rect x="9" y="2.5" width="6" height="12" rx="3" />
+                          <path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 18.5v3m-3 0h6" stroke-linecap="round" />
+                        </svg>
+                      } @else {
+                        <svg class="h-7 w-7 text-base-content/50" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                          <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/>
+                        </svg>
+                      }
                       <span class="text-xs text-base-content/60 text-center">{{ a.tipo === 'audio' ? 'Áudio' : a.tipo === 'video' ? 'Vídeo' : 'Documento' }}</span>
                     </div>
                   }
@@ -50,7 +57,7 @@
           }
 
           <div class="flex items-center justify-between flex-wrap gap-2 pt-1">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               @if (auth.isProfissional()) {
                 <select class="select select-bordered select-sm"
                   [ngModel]="newVisibilidade()"
@@ -61,12 +68,19 @@
               }
               <app-file-upload
                 label="Anexar"
-                accept="image/*,audio/*,video/*,application/pdf,.doc,.docx"
+                accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.txt"
+                [disabled]="posting() || capturing() || voicing()"
+                (busy)="uploading.set($event)"
                 (uploaded)="onAttachmentUploaded($event)"
               />
-              <app-media-capture (uploaded)="onAttachmentUploaded($event)" />
+              <app-media-capture [disabled]="posting() || uploading() || voicing()"
+                (busy)="capturing.set($event)" (uploaded)="onAttachmentUploaded($event)" />
+              <app-voice-recorder [scope]="c.id"
+                [disabled]="posting() || uploading() || capturing()"
+                (busy)="voicing.set($event)" (uploaded)="onAttachmentUploaded($event)" />
             </div>
-            <button class="btn btn-primary btn-sm" (click)="post()" [disabled]="posting() || !newContent().trim()">
+            <button class="btn btn-primary btn-sm" (click)="post()"
+              [disabled]="posting() || uploading() || capturing() || voicing() || (!newContent().trim() && !attachments().length)">
               @if (posting()) { <span class="loading loading-spinner loading-xs"></span> }
               Publicar
             </button>

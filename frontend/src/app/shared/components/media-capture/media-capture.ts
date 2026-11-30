@@ -2,7 +2,7 @@ import { Component, ElementRef, ViewChild, inject, signal, computed, input, outp
 import { UploadService } from '../../services/upload.service';
 import { Arquivo } from '../../models/feed.models';
 
-type CaptureMode = 'audio' | 'video' | 'photo';
+type CaptureMode = 'video' | 'photo';
 type CapturePhase = 'requesting' | 'ready' | 'recording' | 'preview' | 'uploading';
 
 @Component({
@@ -47,24 +47,21 @@ export class MediaCaptureComponent implements OnDestroy {
     this.mode.set(captureMode);
     this.phase.set('requesting');
     try {
-      const constraints: MediaStreamConstraints =
-        captureMode === 'audio'
-          ? { audio: true }
-          : { video: { facingMode: 'environment' }, audio: captureMode === 'video' };
+      const constraints: MediaStreamConstraints = {
+        video: { facingMode: 'environment' }, audio: captureMode === 'video',
+      };
       this.stream = await navigator.mediaDevices.getUserMedia(constraints);
       if (this.cancelled) { this.stopStream(); return; }
       this.phase.set('ready');
-      if (captureMode !== 'audio') {
-        setTimeout(() => {
-          const v = this.videoPreview?.nativeElement;
-          if (v && this.stream) {
-            v.srcObject = this.stream;
-            v.play().catch(() => {});
-          }
-        }, 0);
-      }
+      setTimeout(() => {
+        const v = this.videoPreview?.nativeElement;
+        if (v && this.stream) {
+          v.srcObject = this.stream;
+          v.play().catch(() => {});
+        }
+      }, 0);
     } catch {
-      this.errorMsg.set(captureMode === 'audio' ? 'Permissão negada para o microfone' : 'Permissão negada para a câmera');
+      this.errorMsg.set('Permissão negada para a câmera');
       this.phase.set('ready');
     }
   }
@@ -72,8 +69,7 @@ export class MediaCaptureComponent implements OnDestroy {
   startRecording() {
     if (!this.stream) return;
     this.chunks = [];
-    const isAudio = this.mode() === 'audio';
-    const preferred = isAudio ? ['audio/webm', 'audio/ogg', 'audio/mp4'] : ['video/webm', 'video/mp4'];
+    const preferred = ['video/webm', 'video/mp4'];
     const mimeType = preferred.find(t => MediaRecorder.isTypeSupported(t)) ?? '';
     this.recorder = new MediaRecorder(this.stream, mimeType ? { mimeType } : {});
     this.recorder.ondataavailable = e => { if (e.data.size > 0) this.chunks.push(e.data); };
@@ -94,10 +90,9 @@ export class MediaCaptureComponent implements OnDestroy {
 
   private onRecordingStop() {
     if (this.cancelled) return;
-    const isAudio = this.mode() === 'audio';
-    const mimeType = this.recorder?.mimeType ?? (isAudio ? 'audio/webm' : 'video/webm');
-    const ext = mimeType.includes('mp4') ? 'mp4' : mimeType.includes('ogg') ? 'ogg' : 'webm';
-    const name = `${isAudio ? 'audio' : 'video'}_${Date.now()}.${ext}`;
+    const mimeType = this.recorder?.mimeType ?? 'video/webm';
+    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+    const name = `video_${Date.now()}.${ext}`;
     const file = new File([new Blob(this.chunks, { type: mimeType })], name, { type: mimeType });
     this.uploadFile(file);
   }

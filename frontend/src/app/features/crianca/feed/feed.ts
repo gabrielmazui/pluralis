@@ -14,11 +14,12 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { AvatarComponent } from '../../../shared/components/avatar/avatar';
 import { FileUploadComponent } from '../../../shared/components/file-upload/file-upload';
 import { MediaCaptureComponent } from '../../../shared/components/media-capture/media-capture';
+import { VoiceRecorderComponent } from '../../../shared/components/voice-recorder/voice-recorder';
 import { ToastService } from '../../../shared/services/toast.service';
 import { canModerateContent } from '../../../shared/models/crianca.models';
 
 @Component({
-  imports: [PrivateMediaDirective, FormsModule, PostCardComponent, PostDetailComponent, EmptyStateComponent, LoadingSpinnerComponent, AvatarComponent, FileUploadComponent, MediaCaptureComponent],
+  imports: [PrivateMediaDirective, FormsModule, PostCardComponent, PostDetailComponent, EmptyStateComponent, LoadingSpinnerComponent, AvatarComponent, FileUploadComponent, MediaCaptureComponent, VoiceRecorderComponent],
   templateUrl: './feed.html',
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
@@ -41,6 +42,9 @@ export class FeedComponent implements AfterViewInit {
   newContent = signal('');
   newVisibilidade = signal<Visibilidade>('todos');
   posting = signal(false);
+  uploading = signal(false);
+  capturing = signal(false);
+  voicing = signal(false);
   deleting = signal<string | null>(null);
   selectedPost = signal<Registro | null>(null);
   attachments = signal<Arquivo[]>([]);
@@ -52,7 +56,12 @@ export class FeedComponent implements AfterViewInit {
       distinctUntilChanged(),
       filter((id): id is string => !!id),
       takeUntilDestroyed(),
-    ).subscribe(() => this.loadFeed());
+    ).subscribe(() => {
+      this.newContent.set('');
+      this.attachments.set([]);
+      this.newVisibilidade.set('todos');
+      this.loadFeed();
+    });
   }
 
   ngAfterViewInit() {
@@ -142,7 +151,8 @@ export class FeedComponent implements AfterViewInit {
   post() {
     const id = this.crianca()?.id;
     const text = this.newContent().trim();
-    if (!id || !text) return;
+    if (!id || this.posting() || this.uploading() || this.capturing() || this.voicing()
+      || (!text && !this.attachments().length)) return;
     this.posting.set(true);
     this.feedService.create(id, {
       conteudo: text,

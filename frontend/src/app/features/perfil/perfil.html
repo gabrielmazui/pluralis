@@ -1,7 +1,14 @@
+<div class="profile-page w-full max-w-5xl mx-auto px-4 py-8">
+  <a routerLink="/home" class="btn btn-sm btn-outline btn-primary rounded-xl gap-2 mb-4">
+    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M19 12H5m7 7-7-7 7-7" />
+    </svg>
+    Voltar ao início
+  </a>
 @if (loading()) {
   <app-loading-spinner />
 } @else if (perfil(); as p) {
-<div class="profile-page w-full max-w-5xl mx-auto px-4 py-8">
   <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <h1 class="text-2xl font-extrabold">Meu perfil</h1>
     @if (auth.isProfissional()) {
@@ -138,5 +145,5 @@
   </div>
 
 </div>
-</div>
 }
+</div>

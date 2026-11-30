@@ -33,7 +33,9 @@
     </div>
 
     <!-- Content -->
-    <p class="text-sm leading-relaxed line-clamp-3">{{ registro().conteudo }}</p>
+    @if (registro().conteudo; as content) {
+      <p class="text-sm leading-relaxed line-clamp-3">{{ content }}</p>
+    }
 
     <!-- Inline attachments -->
     @if (hasAttachments()) {

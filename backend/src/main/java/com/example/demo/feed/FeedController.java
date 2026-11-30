@@ -84,26 +84,32 @@ public class FeedController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Somente profissionais podem criar registros restritos");
         }
+        String content = request.conteudo() == null ? "" : request.conteudo().trim();
+        List<UUID> files = request.arquivoIds() == null ? List.of() : request.arquivoIds();
+        if (content.isEmpty() && files.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escreva algo ou anexe um arquivo");
+        }
+        if (files.stream().anyMatch(java.util.Objects::isNull) || files.stream().distinct().count() != files.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Anexos inválidos");
+        }
         UUID id = UUID.randomUUID();
         jdbc.sql("""
                 INSERT INTO registros (id, crianca_id, autor_id, conteudo, visibilidade)
                 VALUES (:id, :childId, :userId, :conteudo, :visibilidade)
                 """)
             .param("id", id).param("childId", childId).param("userId", userId)
-            .param("conteudo", encryption.encode(request.conteudo().trim(), "registros.conteudo", id))
+            .param("conteudo", encryption.encode(content.isEmpty() ? null : content, "registros.conteudo", id))
             .param("visibilidade", request.visibilidade()).update();
 
-        if (request.arquivoIds() != null) {
-            for (UUID arquivoId : request.arquivoIds()) {
-                int inseridos = jdbc.sql("""
-                        INSERT INTO anexos (id, url, tipo, nome_arquivo, mime_type, tamanho_bytes, registro_id, arquivo_id)
-                        SELECT gen_random_uuid(), url, tipo, nome_arquivo, mime_type, tamanho_bytes, :registroId, id
-                        FROM arquivos WHERE id = :arquivoId AND uploader_id = :userId AND NOT vinculado
-                        FOR UPDATE
-                        """)
-                    .param("registroId", id).param("arquivoId", arquivoId).param("userId", userId).update();
-                if (inseridos != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo inválido");
-            }
+        for (UUID arquivoId : files) {
+            int inseridos = jdbc.sql("""
+                    INSERT INTO anexos (id, url, tipo, nome_arquivo, mime_type, tamanho_bytes, registro_id, arquivo_id)
+                    SELECT gen_random_uuid(), url, tipo, nome_arquivo, mime_type, tamanho_bytes, :registroId, id
+                    FROM arquivos WHERE id = :arquivoId AND uploader_id = :userId AND NOT vinculado
+                    FOR UPDATE
+                    """)
+                .param("registroId", id).param("arquivoId", arquivoId).param("userId", userId).update();
+            if (inseridos != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo inválido");
         }
 
         return enrichWithAnexos(List.of(findRegistroData(id))).getFirst();
@@ -236,7 +242,7 @@ public class FeedController {
     }
 
     public record RegistroRequest(
-        @NotBlank @Size(max = 10000) String conteudo,
+        @Size(max = 10000) String conteudo,
         @NotBlank @Pattern(regexp = "todos|profissionais") String visibilidade,
         List<UUID> arquivoIds) {}
 

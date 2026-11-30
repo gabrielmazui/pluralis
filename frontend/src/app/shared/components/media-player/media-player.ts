@@ -1,8 +1,9 @@
 import { PrivateMediaDirective } from '../private-media.directive';
+import { AudioTranscriptionComponent } from './audio-transcription';
 import { Component, ElementRef, ViewChild, computed, input, signal, OnDestroy } from '@angular/core';
 
 @Component({
-  imports: [PrivateMediaDirective],
+  imports: [PrivateMediaDirective, AudioTranscriptionComponent],
   selector: 'app-media-player',
   templateUrl: './media-player.html',
 })
@@ -20,9 +21,10 @@ export class MediaPlayerComponent implements OnDestroy {
   playing = signal(false);
   currentTime = signal(0);
   duration = signal(0);
-  volume = signal(1);
+  rate = signal(1);
   muted = signal(false);
   loaded = signal(0);
+  playbackError = signal(false);
 
   progress = computed(() => this.duration() ? (this.currentTime() / this.duration()) * 100 : 0);
   loadedProgress = computed(() => this.duration() ? (this.loaded() / this.duration()) * 100 : 0);
@@ -31,7 +33,10 @@ export class MediaPlayerComponent implements OnDestroy {
   togglePlayback() {
     const media = this.media?.nativeElement;
     if (!media) return;
-    if (media.paused) media.play().catch(() => {});
+    if (media.paused) {
+      this.playbackError.set(false);
+      media.play().catch(() => this.playbackError.set(true));
+    }
     else media.pause();
   }
 
@@ -43,14 +48,12 @@ export class MediaPlayerComponent implements OnDestroy {
     this.currentTime.set(value);
   }
 
-  setVolume(event: Event) {
+  changeSpeed() {
     const media = this.media?.nativeElement;
     if (!media) return;
-    const value = Number((event.target as HTMLInputElement).value);
-    media.volume = value;
-    media.muted = value === 0;
-    this.volume.set(value);
-    this.muted.set(value === 0);
+    const rate = this.rate() === 1 ? 1.5 : this.rate() === 1.5 ? 2 : 1;
+    media.playbackRate = rate;
+    this.rate.set(rate);
   }
 
   toggleMute() {
@@ -70,6 +73,9 @@ export class MediaPlayerComponent implements OnDestroy {
       this.attemptedProbe = false;
       this.duration.set(MediaPlayerComponent.durations.get(source) ?? 0);
       this.loaded.set(0);
+      this.playbackError.set(false);
+      media.playbackRate = 1;
+      this.rate.set(1);
     }
     this.currentTime.set(Number.isFinite(media.currentTime) ? media.currentTime : 0);
     if (Number.isFinite(media.duration) && media.duration > 0) {
@@ -127,13 +133,6 @@ export class MediaPlayerComponent implements OnDestroy {
   }
 
   ngOnDestroy() { this.probeCleanup?.(); }
-
-  toggleFullscreen() {
-    const media = this.media?.nativeElement as HTMLVideoElement | undefined;
-    if (!media) return;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else media.closest('.video-player-shell')?.requestFullscreen?.().catch(() => {});
-  }
 
   formatTime(value: number) {
     if (!Number.isFinite(value)) return '0:00';

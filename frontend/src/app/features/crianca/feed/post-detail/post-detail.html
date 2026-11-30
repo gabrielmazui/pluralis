@@ -35,7 +35,9 @@
 
     <!-- Post content -->
     <div class="p-5 border-b border-base-200 flex-shrink-0 overflow-y-auto max-h-[52vh] scrollbar-calm">
-      <p class="text-base leading-relaxed whitespace-pre-wrap">{{ registro().conteudo }}</p>
+      @if (registro().conteudo; as content) {
+        <p class="text-base leading-relaxed whitespace-pre-wrap">{{ content }}</p>
+      }
 
       @if (registro().anexos && registro().anexos!.length > 0) {
         <div class="flex flex-col gap-3 mt-4">
