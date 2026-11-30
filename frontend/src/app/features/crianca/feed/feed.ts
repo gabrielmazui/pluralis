@@ -31,6 +31,7 @@ export class FeedComponent implements AfterViewInit {
   crianca = this.state.current;
   registros = signal<Registro[]>([]);
   loading = signal(true);
+  loadError = signal(false);
   loadingMore = signal(false);
   hasMore = signal(true);
   offset = signal(0);
@@ -71,6 +72,7 @@ export class FeedComponent implements AfterViewInit {
     this.offset.set(0);
     this.hasMore.set(true);
     this.loading.set(true);
+    this.loadError.set(false);
     this.selectedPost.set(null);
     this.feedService.list(id, this.limit, 0).subscribe({
       next: items => {
@@ -79,7 +81,10 @@ export class FeedComponent implements AfterViewInit {
         this.hasMore.set(items.length === this.limit);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => {
+        this.loadError.set(true);
+        this.loading.set(false);
+      },
     });
   }
 

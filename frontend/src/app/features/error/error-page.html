@@ -9,7 +9,7 @@
 
   <section class="error-card" aria-labelledby="error-title">
     <div class="error-illustration" aria-hidden="true">
-      <span class="error-code">404</span>
+      @if (!offline()) { <span class="error-code">404</span> }
       <svg viewBox="0 0 180 120" role="presentation">
         <path class="error-path" d="M20 91c28-55 47 18 73-27 20-35 38-8 67-41" />
         <circle class="error-dot" cx="20" cy="91" r="7" />
@@ -17,6 +17,11 @@
       </svg>
     </div>
 
+    @if (offline()) {
+      <h1 id="error-title">Não foi possível conectar ao Pluralis.</h1>
+      <p class="error-copy">Verifique sua conexão e tente abrir a página novamente.</p>
+      <button type="button" class="btn btn-primary error-action" (click)="retry()">Tentar novamente</button>
+    } @else {
     <p class="error-eyebrow">Página não encontrada</p>
     <h1 id="error-title">Parece que este caminho não existe.</h1>
     <p class="error-copy">
@@ -30,7 +35,10 @@
       </svg>
       {{ homeLabel() }}
     </a>
+    }
   </section>
 
-  <p class="error-help">Se o problema continuar, confira o endereço e tente novamente.</p>
+  @if (!offline()) {
+    <p class="error-help">Se o problema continuar, confira o endereço e tente novamente.</p>
+  }
 </main>

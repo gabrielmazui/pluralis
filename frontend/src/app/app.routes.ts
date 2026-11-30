@@ -35,6 +35,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/error/error-page').then(m => m.ErrorPageComponent),
   },
   {
+    path: 'sem-conexao',
+    data: { offline: true },
+    loadComponent: () => import('./features/error/error-page').then(m => m.ErrorPageComponent),
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./features/dashboard/dashboard-shell').then(m => m.DashboardShellComponent),

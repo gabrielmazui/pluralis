@@ -1,11 +1,12 @@
 import { inject, Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { catchError, finalize, firstValueFrom, forkJoin, map, Observable, of, shareReplay, switchMap, tap, timeout } from 'rxjs';
+import { catchError, finalize, firstValueFrom, forkJoin, map, Observable, of, shareReplay, switchMap, tap, timeout, TimeoutError } from 'rxjs';
 import { ToastService } from '../../shared/services/toast.service';
 import { CriancaStateService } from '../../features/crianca/crianca-state.service';
 import { environment } from '../../../environments/environment.development';
 import { AuthResponse, LoginRequest, RegisterRequest, Usuario } from '../../shared/models/auth.models';
+import { isApiUnavailable } from '../errors/api-availability';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -17,6 +18,7 @@ export class AuthService {
   private refreshing?: Observable<Usuario>;
 
   readonly currentUser = signal<Usuario | null>(null);
+  readonly initialConnectionError = signal(false);
   readonly isLoggedIn = computed(() => this.currentUser() !== null);
   readonly isProfissional = computed(() => this.currentUser()?.tipoUsuario === 'profissional');
 
@@ -27,7 +29,12 @@ export class AuthService {
       csrf: this.prepareCsrf().pipe(timeout(5000), catchError(() => of(null))),
       usuario: this.http.get<Usuario>(`${environment.apiUrl}/auth/me`).pipe(
         timeout(5000),
-        catchError(err => err.status === 401 ? this.renewSession().pipe(catchError(() => of(null))) : of(null)),
+        catchError(err => {
+          if (err.status === 401) {
+            return this.renewSession().pipe(catchError(refreshError => this.initialSessionFailure(refreshError)));
+          }
+          return this.initialSessionFailure(err);
+        }),
       ),
     }));
     this.currentUser.set(usuario);
@@ -36,7 +43,10 @@ export class AuthService {
   login(req: LoginRequest) {
     return this.prepareCsrf().pipe(
       switchMap(() => this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, req)),
-      tap(res => this.currentUser.set(res.usuario)),
+      tap(res => {
+        if (res.usuario) this.initialConnectionError.set(false);
+        this.currentUser.set(res.usuario);
+      }),
     );
   }
 
@@ -122,6 +132,11 @@ export class AuthService {
 
   private prepareCsrf() {
     return this.http.get<void>(`${environment.apiUrl}/auth/csrf`);
+  }
+
+  private initialSessionFailure(error: unknown) {
+    this.initialConnectionError.set(isApiUnavailable(error) || error instanceof TimeoutError);
+    return of(null);
   }
 
   clearSession() {

@@ -77,6 +77,11 @@
 
     @if (loading()) {
       <app-loading-spinner />
+    } @else if (loadError()) {
+      <div class="card bg-base-100 border border-base-200 p-5 items-start gap-3">
+        <p role="alert">Não foi possível carregar os registros.</p>
+        <button type="button" class="btn btn-outline btn-sm" (click)="loadFeed()">Tentar novamente</button>
+      </div>
     } @else if (registros().length === 0) {
       <app-empty-state
         titulo="Nenhuma publicação ainda"

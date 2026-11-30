@@ -14,6 +14,7 @@ export class ToastService {
   private nextId = 0;
 
   show(message: string, type: ToastType = 'info', duration = 4000) {
+    if (this.toasts().some(toast => toast.message === message && toast.type === type)) return;
     const id = this.nextId++;
     this.toasts.update(ts => [...ts, { id, message, type }]);
     setTimeout(() => this.dismiss(id), duration);
