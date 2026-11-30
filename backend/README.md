@@ -175,6 +175,13 @@ docker compose -p pluralis-prod -f docker-compose.yml -f docker-compose.producti
 ```
 
 Aponte o DNS do domínio para o servidor e permita o acesso às portas 80 e 443.
+
+No Cloudflare Tunnel, encaminhe `*.seu-dominio` ao mesmo Caddy
+(`http://frontend:80`), mantendo o host original. Assim, os subdomínios
+extras que chegam ao Caddy são redirecionados ao domínio principal sem
+perder o caminho ou os parâmetros. O host `www` continua servindo a
+página pública. Para acesso HTTPS direto, sem o túnel, o redirecionamento
+de subdomínios exige TLS válido antes de a requisição chegar ao Caddy.
 O Caddy serve o Angular, obtém o certificado TLS e encaminha `/api` ao Spring.
 O Spring e o PostgreSQL ficam na rede interna. O seed de demonstração fica
 inativo por padrão, e o cookie exige HTTPS.

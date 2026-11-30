@@ -17,3 +17,8 @@
     root * /srv-publico
     file_server
 }
+
+http://*.{$PLURALIS_DOMAIN} {
+    @extra not host www.{$PLURALIS_DOMAIN}
+    redir @extra https://{$PLURALIS_DOMAIN}{uri} 302
+}

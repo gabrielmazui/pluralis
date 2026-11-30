@@ -11,6 +11,7 @@ import java.time.Duration;
 @Component
 public class SessionCookie {
     public static final String NAME = "pluralis_session";
+    public static final String REFRESH_NAME = "pluralis_refresh";
     private final boolean secure;
 
     public SessionCookie(@Value("${app.session.cookie-secure}") boolean secure) {
@@ -19,6 +20,11 @@ public class SessionCookie {
 
     public ResponseCookie create(String value, long seconds) {
         return ResponseCookie.from(NAME, value).path("/api").httpOnly(true)
+            .secure(secure).sameSite("Lax").maxAge(Duration.ofSeconds(seconds)).build();
+    }
+
+    public ResponseCookie refresh(String value, long seconds) {
+        return ResponseCookie.from(REFRESH_NAME, value).path("/api/auth").httpOnly(true)
             .secure(secure).sameSite("Lax").maxAge(Duration.ofSeconds(seconds)).build();
     }
 

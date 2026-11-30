@@ -8,3 +8,4 @@
 .gradle-local/
 tmp/pei-qa/
 .vscode
+/.idea/

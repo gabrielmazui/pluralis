@@ -26,12 +26,16 @@ public class JwtService {
     }
 
     public String create(UUID userId) {
+        return create(userId, expiresInSeconds());
+    }
+
+    public String create(UUID userId, long expiresInSeconds) {
         var now = Instant.now();
         return Jwts.builder()
             .id(UUID.randomUUID().toString())
             .subject(userId.toString())
             .issuedAt(Date.from(now))
-            .expiration(Date.from(now.plus(expiration)))
+            .expiration(Date.from(now.plusSeconds(expiresInSeconds)))
             .signWith(key)
             .compact();
     }

@@ -18,6 +18,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,20 +36,27 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwt;
     private final SessionCookie sessionCookie;
+    private final RememberedSessions rememberedSessions;
 
     public AuthController(JdbcClient jdbc, PasswordEncoder encoder,
-                          AuthenticationManager authenticationManager, JwtService jwt, SessionCookie sessionCookie) {
+                          AuthenticationManager authenticationManager, JwtService jwt, SessionCookie sessionCookie,
+                          RememberedSessions rememberedSessions) {
         this.jdbc = jdbc;
         this.encoder = encoder;
         this.authenticationManager = authenticationManager;
         this.jwt = jwt;
         this.sessionCookie = sessionCookie;
+        this.rememberedSessions = rememberedSessions;
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    public TokenResponse register(@Valid @RequestBody RegisterRequest request, HttpServletResponse response) {
+    public TokenResponse register(@Valid @RequestBody RegisterRequest request, HttpServletResponse response,
+                                  @CookieValue(name = SessionCookie.REFRESH_NAME, required = false) String previous) {
+        if (!request.senha().equals(request.confirmarSenha())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "As senhas não coincidem");
+        }
         UUID id = UUID.randomUUID();
         String userType = normalizeUserType(request.tipoUsuario());
         String specialty = normalizedSpecialty(request.especialidade());
@@ -68,11 +76,14 @@ public class AuthController {
             .param("especialidade", "profissional".equals(userType) ? specialty : null)
             .param("registro", request.registroProfissional())
             .update();
-        return tokenFor(id, response);
+        clearRememberedSession(previous, response);
+        return tokenFor(id, response, jwt.expiresInSeconds());
     }
 
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
+    @Transactional
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response,
+                               @CookieValue(name = SessionCookie.REFRESH_NAME, required = false) String previous) {
         try {
             authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
                 request.email().trim(), request.senha()));
@@ -82,7 +93,21 @@ public class AuthController {
         UUID id = jdbc.sql("SELECT id FROM usuarios WHERE lower(email) = lower(:email)")
             .param("email", request.email().trim())
             .query(UUID.class).single();
-        return tokenFor(id, response);
+        if (Boolean.TRUE.equals(request.lembrarDeMim())) {
+            rememberedSessions.revoke(previous);
+            return tokenFor(rememberedSessions.create(id), response);
+        }
+        clearRememberedSession(previous, response);
+        return tokenFor(id, response, jwt.expiresInSeconds());
+    }
+
+    @PostMapping("/refresh")
+    @Transactional
+    public TokenResponse refresh(@CookieValue(name = SessionCookie.REFRESH_NAME, required = false) String previous,
+                                 HttpServletResponse response) {
+        var session = rememberedSessions.rotate(previous)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão expirada"));
+        return tokenFor(session, response);
     }
 
     @GetMapping("/me")
@@ -97,12 +122,24 @@ public class AuthController {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
     }
 
-    private TokenResponse tokenFor(UUID userId, HttpServletResponse response) {
+    private void clearRememberedSession(String previous, HttpServletResponse response) {
+        rememberedSessions.revoke(previous);
+        response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie.refresh("", 0).toString());
+    }
+
+    private TokenResponse tokenFor(RememberedSessions.RenewedSession session, HttpServletResponse response) {
+        long remaining = session.remainingSeconds();
+        if (remaining <= 0) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão expirada");
+        response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie.refresh(session.token(), remaining).toString());
+        return tokenFor(session.userId(), response, Math.min(remaining, jwt.expiresInSeconds()));
+    }
+
+    private TokenResponse tokenFor(UUID userId, HttpServletResponse response, long expiresIn) {
         UsuarioResponse usuario = user(userId);
         response.addHeader(HttpHeaders.SET_COOKIE,
-            sessionCookie.create(jwt.create(userId), jwt.expiresInSeconds()).toString());
+            sessionCookie.create(jwt.create(userId, expiresIn), expiresIn).toString());
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        return new TokenResponse(jwt.expiresInSeconds(), usuario);
+        return new TokenResponse(expiresIn, usuario);
     }
 
     private UsuarioResponse user(UUID id) {
@@ -118,11 +155,12 @@ public class AuthController {
         @NotBlank @Size(max = 255) String nome,
         @NotBlank @Email @Size(max = 255) String email,
         @NotBlank @Size(min = 8, max = 72) String senha,
+        @NotBlank @Size(max = 72) String confirmarSenha,
         @NotBlank @Pattern(regexp = "profissional|responsavel|familiar") String tipoUsuario,
         @Size(max = 100) String especialidade,
         @Size(max = 100) String registroProfissional) {}
 
-    public record LoginRequest(@NotBlank @Email String email, @NotBlank String senha) {}
+    public record LoginRequest(@NotBlank @Email String email, @NotBlank String senha, Boolean lembrarDeMim) {}
     public record TokenResponse(long expiresIn, UsuarioResponse usuario) {}
     public record UsuarioResponse(UUID id, String nome, String email, String tipoUsuario,
                                   String especialidade, String registroProfissional, String fotoUrl) {}

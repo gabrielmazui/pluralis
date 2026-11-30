@@ -53,6 +53,12 @@
           }
         </label>
 
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="lembrarDeMim" class="checkbox checkbox-primary checkbox-sm"
+            [ngModel]="lembrarDeMim()" (ngModelChange)="lembrarDeMim.set($event)" />
+          Lembrar de mim por 30 dias
+        </label>
+
         <button
           type="submit"
           class="btn btn-primary w-full mt-2"

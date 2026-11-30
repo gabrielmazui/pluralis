@@ -14,6 +14,7 @@ export class LoginComponent {
 
   email = signal('');
   senha = signal('');
+  lembrarDeMim = signal(false);
   error = signal('');
   loading = signal(false);
   submitted = signal(false);
@@ -23,7 +24,7 @@ export class LoginComponent {
     if (!this.email().trim() || !this.senha().trim()) return;
     this.error.set('');
     this.loading.set(true);
-    this.auth.login({ email: this.email(), senha: this.senha() }).subscribe({
+    this.auth.login({ email: this.email(), senha: this.senha(), lembrarDeMim: this.lembrarDeMim() }).subscribe({
       next: () => this.router.navigate(['/home']),
       error: (err) => {
         this.error.set(err.error?.message ?? 'E-mail ou senha inválidos.');

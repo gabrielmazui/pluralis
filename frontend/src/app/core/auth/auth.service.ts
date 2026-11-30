@@ -1,7 +1,7 @@
 import { inject, Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { catchError, firstValueFrom, forkJoin, of, switchMap, tap, timeout } from 'rxjs';
+import { catchError, finalize, firstValueFrom, forkJoin, map, Observable, of, shareReplay, switchMap, tap, timeout } from 'rxjs';
 import { ToastService } from '../../shared/services/toast.service';
 import { CriancaStateService } from '../../features/crianca/crianca-state.service';
 import { environment } from '../../../environments/environment.development';
@@ -14,6 +14,7 @@ export class AuthService {
   private toast = inject(ToastService);
   private criancaState = inject(CriancaStateService);
   private loggingOut = false;
+  private refreshing?: Observable<Usuario>;
 
   readonly currentUser = signal<Usuario | null>(null);
   readonly isLoggedIn = computed(() => this.currentUser() !== null);
@@ -25,7 +26,8 @@ export class AuthService {
     const { usuario } = await firstValueFrom(forkJoin({
       csrf: this.prepareCsrf().pipe(timeout(5000), catchError(() => of(null))),
       usuario: this.http.get<Usuario>(`${environment.apiUrl}/auth/me`).pipe(
-        timeout(5000), catchError(() => of(null)),
+        timeout(5000),
+        catchError(err => err.status === 401 ? this.renewSession().pipe(catchError(() => of(null))) : of(null)),
       ),
     }));
     this.currentUser.set(usuario);
@@ -45,10 +47,27 @@ export class AuthService {
     );
   }
 
+  renewSession(): Observable<Usuario> {
+    if (!this.refreshing) {
+      this.refreshing = this.prepareCsrf().pipe(
+        switchMap(() => this.http.post<AuthResponse>(`${environment.apiUrl}/auth/refresh`, null)),
+        timeout(5000),
+        map(res => res.usuario),
+        tap(usuario => this.currentUser.set(usuario)),
+        finalize(() => { this.refreshing = undefined; }),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
+    }
+    return this.refreshing;
+  }
+
   logout() {
     if (this.loggingOut) return;
     this.loggingOut = true;
-    this.prepareCsrf().pipe(
+    const pendingRefresh: Observable<Usuario | null> = this.refreshing ?? of(null);
+    pendingRefresh.pipe(
+      catchError(() => of(null)),
+      switchMap(() => this.prepareCsrf()),
       switchMap(() => this.http.post<void>(`${environment.apiUrl}/auth/logout`, null)),
       timeout(10000),
     ).subscribe({

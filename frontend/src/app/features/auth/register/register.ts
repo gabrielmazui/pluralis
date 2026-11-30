@@ -16,6 +16,7 @@ export class RegisterComponent {
   nome = signal('');
   email = signal('');
   senha = signal('');
+  confirmarSenha = signal('');
   tipoUsuario = signal<'profissional' | 'responsavel'>('responsavel');
   especialidadeSelecionada = signal('');
   outraEspecialidade = signal('');
@@ -34,6 +35,7 @@ export class RegisterComponent {
   submit() {
     this.submitted.set(true);
     if (!this.nome().trim() || !this.email().trim() || this.senha().length < 8
+      || this.senha() !== this.confirmarSenha()
       || (this.isProfissional() && !this.especialidade())) return;
     this.error.set('');
     this.loading.set(true);
@@ -41,6 +43,7 @@ export class RegisterComponent {
       nome: this.nome(),
       email: this.email(),
       senha: this.senha(),
+      confirmarSenha: this.confirmarSenha(),
       tipoUsuario: this.tipoUsuario(),
       ...(this.isProfissional() && {
         especialidade: this.especialidade(),

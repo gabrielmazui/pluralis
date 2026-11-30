@@ -43,7 +43,7 @@ auth() {
   local nome="$1" email="$2" senha="$3" tipo="$4" especialidade="${5:-}"
 
   local payload
-  payload=$(node -e 'const [nome,email,senha,tipo,especialidade] = process.argv.slice(1); process.stdout.write(JSON.stringify({nome,email,senha,tipoUsuario:tipo,especialidade:especialidade || null}));' \
+  payload=$(node -e 'const [nome,email,senha,tipo,especialidade] = process.argv.slice(1); process.stdout.write(JSON.stringify({nome,email,senha,confirmarSenha:senha,tipoUsuario:tipo,especialidade:especialidade || null}));' \
     "$nome" "$email" "$senha" "$tipo" "$especialidade")
 
   local res
