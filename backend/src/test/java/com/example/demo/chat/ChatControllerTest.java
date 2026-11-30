@@ -21,7 +21,7 @@ class ChatControllerTest {
     private ChatController controller(boolean canChat) {
         when(auth.getName()).thenReturn(user.toString());
         when(access.requireMember(child, user)).thenReturn(new AcessoCriancaService.Vinculo(
-            "profissional", null, false, "profissional", true, true, canChat, false, false));
+            "profissional", null, false, false, "profissional", true, true, canChat, false, false));
         return new ChatController(jdbc, access, mock(com.example.demo.security.DataEncryption.class));
     }
 

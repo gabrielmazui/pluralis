@@ -15,6 +15,7 @@ import { AvatarComponent } from '../../../shared/components/avatar/avatar';
 import { FileUploadComponent } from '../../../shared/components/file-upload/file-upload';
 import { MediaCaptureComponent } from '../../../shared/components/media-capture/media-capture';
 import { ToastService } from '../../../shared/services/toast.service';
+import { canModerateContent } from '../../../shared/models/crianca.models';
 
 @Component({
   imports: [PrivateMediaDirective, FormsModule, PostCardComponent, PostDetailComponent, EmptyStateComponent, LoadingSpinnerComponent, AvatarComponent, FileUploadComponent, MediaCaptureComponent],
@@ -117,9 +118,13 @@ export class FeedComponent implements AfterViewInit {
     );
   }
 
+  canDeleteRegistro(registro: Registro) {
+    return canModerateContent(this.crianca(), registro.autorId, this.auth.currentUser()?.id);
+  }
+
   deleteRegistro(registro: Registro) {
     const id = this.crianca()?.id;
-    if (!id || this.deleting() || registro.autorId !== this.auth.currentUser()?.id) return;
+    if (!id || this.deleting() || !this.canDeleteRegistro(registro)) return;
     if (!window.confirm('Excluir este registro?')) return;
     this.deleting.set(registro.id);
     this.feedService.delete(id, registro.id).subscribe({

@@ -118,12 +118,13 @@ public class FeedController {
 
         int removed = jdbc.sql("""
                 UPDATE registros SET excluido_em = now()
-                WHERE id = :id AND crianca_id = :childId AND autor_id = :userId
+                WHERE id = :id AND crianca_id = :childId AND (autor_id = :userId OR :moderator)
                   AND excluido_em IS NULL
                 """)
-            .param("id", registroId).param("childId", childId).param("userId", userId).update();
+            .param("id", registroId).param("childId", childId).param("userId", userId)
+            .param("moderator", member.podeModerar()).update();
         if (removed == 0) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas o autor pode excluir o registro");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas o autor, o coordenador ou um administrador pode excluir o registro");
         }
     }
 
@@ -179,12 +180,13 @@ public class FeedController {
         requireVisiblePost(childId, registroId, member.profissional());
         int removed = jdbc.sql("""
                 UPDATE comentarios SET excluido_em = now()
-                WHERE id = :id AND registro_id = :registroId AND autor_id = :userId
+                WHERE id = :id AND registro_id = :registroId AND (autor_id = :userId OR :moderator)
                   AND excluido_em IS NULL
                 """)
-            .param("id", comentarioId).param("registroId", registroId).param("userId", userId).update();
+            .param("id", comentarioId).param("registroId", registroId).param("userId", userId)
+            .param("moderator", member.podeModerar()).update();
         if (removed == 0) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas o autor pode excluir o comentário");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas o autor, o coordenador ou um administrador pode excluir o comentário");
         }
     }
 

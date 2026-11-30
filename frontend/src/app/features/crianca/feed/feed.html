@@ -90,7 +90,7 @@
     } @else {
       @for (r of registros(); track r.id) {
         <app-post-card [registro]="r" [crianca]="c" (openDetail)="selectedPost.set($event)"
-          [canDelete]="r.autorId === auth.currentUser()?.id" [deleting]="deleting() !== null"
+          [canDelete]="canDeleteRegistro(r)" [deleting]="deleting() !== null"
           (deleteRequested)="deleteRegistro(r)" />
       }
       <div id="scroll-sentinel" class="h-4">

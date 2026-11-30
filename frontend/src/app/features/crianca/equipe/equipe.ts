@@ -34,6 +34,7 @@ export class EquipeComponent {
   showModal = signal(false);
   showLeaveModal = signal(false);
   leaving = signal(false);
+  changingRole = signal<string | null>(null);
   novoCoordenadorId = signal('');
   papelLabels = PAPEL_LABELS;
   relacaoLabels = RELACAO_RESPONSAVEL_LABELS;
@@ -71,6 +72,29 @@ export class EquipeComponent {
         this.toast.success('Membro removido da equipe.');
       },
       error: (err) => this.toast.error(err.error?.message ?? 'Não foi possível remover o membro.'),
+    });
+  }
+
+  setAdministrator(member: Membro) {
+    const id = this.criancaId();
+    if (!id || !this.currentIsCoordinator() || this.changingRole() || member.coordenador || member.status !== 'ativo') return;
+    const administrator = !member.administrador;
+    const action = administrator ? 'Tornar administrador' : 'Remover administração';
+    if (!window.confirm(`${action} para ${member.nome} nesta equipe?`)) return;
+
+    this.changingRole.set(member.id);
+    this.criancaService.setAdministrator(id, member.id, administrator).subscribe({
+      next: () => {
+        this.changingRole.set(null);
+        if (this.criancaId() !== id) return;
+        this.membros.update(list => list.map(item =>
+          item.id === member.id ? { ...item, administrador: administrator } : item));
+        this.toast.success(administrator ? 'Administrador definido.' : 'Permissões de administrador removidas.');
+      },
+      error: err => {
+        this.changingRole.set(null);
+        this.toast.error(err.error?.message ?? 'Não foi possível atualizar o papel do membro.');
+      },
     });
   }
 

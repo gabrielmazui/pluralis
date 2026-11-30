@@ -17,6 +17,7 @@ export interface Crianca {
   podeGerenciarMembros: boolean;
   podeEditarCrianca: boolean;
   coordenador: boolean;
+  administrador: boolean;
   relacaoResponsavel: RelacaoResponsavel | null;
   descricaoRelacao: string | null;
   criadoEm: string;
@@ -28,6 +29,10 @@ export interface CriancaRequest {
   observacoes?: string;
   relacaoResponsavel?: RelacaoResponsavel;
   descricaoRelacao?: string;
+}
+
+export function canModerateContent(child: Crianca | null, authorId: string | null, userId?: string): boolean {
+  return !!userId && !!child && (child.coordenador || child.administrador || authorId === userId);
 }
 
 export interface CriancaUpdateRequest {
@@ -52,6 +57,7 @@ export interface Membro {
   descricaoRelacao: string | null;
   podeGerenciarMembros: boolean;
   coordenador: boolean;
+  administrador: boolean;
   status: 'convidado' | 'ativo' | 'inativo';
 }
 

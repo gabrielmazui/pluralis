@@ -32,6 +32,10 @@ export class CriancaService {
     return this.http.delete<void>(`${this.base}/${criancaId}/membros/${memberId}`);
   }
 
+  setAdministrator(criancaId: string, memberId: string, administrador: boolean) {
+    return this.http.put<void>(`${this.base}/${criancaId}/membros/${memberId}/administrador`, { administrador });
+  }
+
   leaveChild(criancaId: string, req: LeaveChildRequest) {
     return this.http.post<void>(`${this.base}/${criancaId}/sair`, req);
   }

@@ -1,7 +1,7 @@
 import { PrivateMediaDirective } from '../../../../shared/components/private-media.directive';
 import { Component, input, output, signal, inject, computed, OnInit } from '@angular/core';
 import { Comentario, Registro } from '../../../../shared/models/feed.models';
-import { Crianca } from '../../../../shared/models/crianca.models';
+import { Crianca, canModerateContent } from '../../../../shared/models/crianca.models';
 import { FeedService } from '../../../../shared/services/feed.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar';
@@ -55,8 +55,12 @@ export class PostDetailComponent implements OnInit {
     });
   }
 
+  canDeleteComment(comment: Comentario) {
+    return canModerateContent(this.crianca(), comment.autorId, this.auth.currentUser()?.id);
+  }
+
   deleteComment(comment: Comentario) {
-    if (this.deletingComment() || comment.autorId !== this.auth.currentUser()?.id) return;
+    if (this.deletingComment() || !this.canDeleteComment(comment)) return;
     if (!window.confirm('Excluir este comentário?')) return;
     this.deletingComment.set(comment.id);
     this.feedService.deleteComentario(this.crianca().id, this.registro().id, comment.id).subscribe({

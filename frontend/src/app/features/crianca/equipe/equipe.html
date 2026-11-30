@@ -49,18 +49,29 @@
                   }
                   @if (m.coordenador) {
                     <span class="badge badge-neutral badge-sm">Coordenador</span>
+                  } @else if (m.administrador) {
+                    <span class="badge badge-primary badge-sm">Administrador</span>
                   }
                 </div>
                 @if (m.descricaoFuncao) {
                   <p class="text-xs text-base-content/50">{{ m.descricaoFuncao }}</p>
                 }
               </div>
-              @if (c.podeGerenciarMembros && m.id !== currentUserId()) {
-                <button class="btn btn-ghost btn-sm text-error" type="button"
-                  (click)="removeMember(m)" [attr.aria-label]="'Remover ' + m.nome">
-                  Remover
-                </button>
-              }
+              <div class="flex flex-wrap justify-end gap-1">
+                @if (currentIsCoordinator() && !m.coordenador && m.status === 'ativo') {
+                  <button class="btn btn-outline btn-sm" type="button"
+                    [disabled]="changingRole() !== null" (click)="setAdministrator(m)">
+                    {{ m.administrador ? 'Remover administração' : 'Tornar administrador' }}
+                  </button>
+                }
+                @if ((c.coordenador || c.administrador) && m.id !== currentUserId() && !m.coordenador
+                    && (!m.administrador || c.coordenador)) {
+                  <button class="btn btn-ghost btn-sm text-error" type="button"
+                    (click)="removeMember(m)" [attr.aria-label]="'Remover ' + m.nome">
+                    Remover
+                  </button>
+                }
+              </div>
             </div>
           </li>
         }

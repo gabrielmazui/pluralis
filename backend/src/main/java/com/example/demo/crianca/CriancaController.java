@@ -82,8 +82,9 @@ public class CriancaController {
                 SELECT c.id, c.nome, c.data_nascimento, c.foto_url, c.observacoes,
                        c.diagnostico, c.cid_10 AS cid10,
                        ec.papel, ec.pode_publicar, ec.pode_comentar, ec.pode_ver_chat,
-                       ec.pode_gerenciar_membros, ec.pode_editar_crianca,
-                       ec.coordenador, ec.relacao_responsavel, ec.descricao_relacao,
+                       (ec.pode_gerenciar_membros OR ec.coordenador OR ec.administrador) AS pode_gerenciar_membros,
+                       (ec.pode_editar_crianca OR ec.coordenador OR ec.administrador) AS pode_editar_crianca,
+                       ec.coordenador, ec.administrador, ec.relacao_responsavel, ec.descricao_relacao,
                        c.criado_em
                 FROM criancas c JOIN equipe_crianca ec ON ec.crianca_id = c.id
                 WHERE ec.usuario_id = :userId AND ec.status = 'ativo'
@@ -136,8 +137,9 @@ public class CriancaController {
                 SELECT c.id, c.nome, c.data_nascimento, c.foto_url, c.observacoes,
                        c.diagnostico, c.cid_10 AS cid10,
                        ec.papel, ec.pode_publicar, ec.pode_comentar, ec.pode_ver_chat,
-                       ec.pode_gerenciar_membros, ec.pode_editar_crianca,
-                       ec.coordenador, ec.relacao_responsavel, ec.descricao_relacao,
+                       (ec.pode_gerenciar_membros OR ec.coordenador OR ec.administrador) AS pode_gerenciar_membros,
+                       (ec.pode_editar_crianca OR ec.coordenador OR ec.administrador) AS pode_editar_crianca,
+                       ec.coordenador, ec.administrador, ec.relacao_responsavel, ec.descricao_relacao,
                        c.criado_em
                 FROM criancas c JOIN equipe_crianca ec ON ec.crianca_id = c.id
                 WHERE c.id = :childId AND ec.usuario_id = :userId
@@ -153,7 +155,8 @@ public class CriancaController {
                 SELECT u.id, u.nome, u.tipo_usuario, u.especialidade, u.foto_url,
                        ec.papel, ec.funcao_profissional, ec.relacao_responsavel,
                        ec.descricao_funcao, ec.descricao_relacao,
-                       ec.pode_gerenciar_membros, ec.coordenador, ec.status
+                       (ec.pode_gerenciar_membros OR ec.coordenador OR ec.administrador) AS pode_gerenciar_membros,
+                       ec.coordenador, ec.administrador, ec.status
                 FROM equipe_crianca ec JOIN usuarios u ON u.id = ec.usuario_id
                 WHERE ec.crianca_id = :childId AND ec.status <> 'inativo'
                   AND u.excluido_em IS NULL ORDER BY u.nome
@@ -168,7 +171,7 @@ public class CriancaController {
                                     @Valid @RequestBody AddMemberRequest request,
                                     Authentication auth) {
         UUID actorId = CurrentUser.id(auth);
-        var actor = acesso.requireMember(childId, actorId);
+        var actor = memberForTeamChange(childId, actorId);
         if (!actor.podeGerenciarMembros()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não pode adicionar membros");
         }
@@ -227,7 +230,8 @@ public class CriancaController {
                 SELECT u.id, u.nome, u.tipo_usuario, u.especialidade, u.foto_url,
                        ec.papel, ec.funcao_profissional, ec.relacao_responsavel,
                        ec.descricao_funcao, ec.descricao_relacao,
-                       ec.pode_gerenciar_membros, ec.coordenador, ec.status
+                       (ec.pode_gerenciar_membros OR ec.coordenador OR ec.administrador) AS pode_gerenciar_membros,
+                       ec.coordenador, ec.administrador, ec.status
                 FROM equipe_crianca ec JOIN usuarios u ON u.id = ec.usuario_id
                 WHERE ec.crianca_id = :childId AND u.id = :userId
                 """)
@@ -235,24 +239,48 @@ public class CriancaController {
             .query(MembroResponse.class).single();
     }
 
+    @PutMapping("/{childId}/membros/{memberId}/administrador")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void setAdministrator(@PathVariable UUID childId, @PathVariable UUID memberId,
+                                  @Valid @RequestBody AdministratorRequest request, Authentication auth) {
+        var actor = memberForTeamChange(childId, CurrentUser.id(auth));
+        if (!actor.coordenador()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente o coordenador pode definir administradores");
+        }
+        var target = acesso.requireMember(childId, memberId);
+        if (target.coordenador()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O coordenador já tem as permissões de administração");
+        }
+        jdbc.sql("""
+                UPDATE equipe_crianca SET administrador = :administrator
+                WHERE crianca_id = :childId AND usuario_id = :memberId
+                """).param("administrator", request.administrador())
+            .param("childId", childId).param("memberId", memberId).update();
+    }
+
     @DeleteMapping("/{childId}/membros/{memberId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     public void removeMember(@PathVariable UUID childId, @PathVariable UUID memberId,
                              Authentication auth) {
-        var actor = acesso.requireMember(childId, CurrentUser.id(auth));
-        if (!actor.podeGerenciarMembros()) {
+        var actor = memberForTeamChange(childId, CurrentUser.id(auth));
+        if (!actor.podeModerar()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não pode remover membros");
         }
-        boolean coordinator = jdbc.sql("""
-                SELECT coordenador FROM equipe_crianca
-                WHERE crianca_id = :childId AND usuario_id = :memberId AND status = 'ativo'
+        var role = jdbc.sql("""
+                SELECT coordenador, administrador FROM equipe_crianca
+                WHERE crianca_id = :childId AND usuario_id = :memberId AND status <> 'inativo'
                 """)
             .param("childId", childId).param("memberId", memberId)
-            .query(Boolean.class).optional().orElse(false);
-        if (coordinator) {
+            .query(TeamAuthority.class).optional()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Membro não encontrado"));
+        if (role.coordenador()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "O coordenador deve transferir a coordenação antes de sair");
+        }
+        if (role.administrador() && !actor.coordenador()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente o coordenador pode remover um administrador");
         }
         boolean creator = jdbc.sql("""
                 SELECT EXISTS (
@@ -267,7 +295,7 @@ public class CriancaController {
                 "O criador da criança não pode ser removido");
         }
         int updated = jdbc.sql("""
-                UPDATE equipe_crianca SET status = 'inativo'
+                UPDATE equipe_crianca SET status = 'inativo', administrador = false
                 WHERE crianca_id = :childId AND usuario_id = :memberId AND status <> 'inativo'
                 """)
             .param("childId", childId).param("memberId", memberId).update();
@@ -283,7 +311,7 @@ public class CriancaController {
                            @Valid @RequestBody LeaveChildRequest request,
                            Authentication auth) {
         UUID userId = CurrentUser.id(auth);
-        var member = acesso.requireMember(childId, userId);
+        var member = memberForTeamChange(childId, userId);
         List<UsuarioTipo> otherMembers = jdbc.sql("""
                 SELECT u.id, u.tipo_usuario
                 FROM equipe_crianca ec
@@ -307,7 +335,7 @@ public class CriancaController {
                     WHERE id = :childId
                     """).param("childId", childId).update();
             jdbc.sql("""
-                    UPDATE equipe_crianca SET status = 'inativo'
+                    UPDATE equipe_crianca SET status = 'inativo', administrador = false
                     WHERE crianca_id = :childId
                     """).param("childId", childId).update();
             return;
@@ -334,7 +362,7 @@ public class CriancaController {
                 .param("userId", userId).update();
             jdbc.sql("""
                     UPDATE equipe_crianca
-                    SET coordenador = true, pode_gerenciar_membros = true
+                    SET coordenador = true, administrador = false, pode_gerenciar_membros = true
                     WHERE crianca_id = :childId AND usuario_id = :newCoordinatorId
                     """)
                 .param("childId", childId)
@@ -354,10 +382,21 @@ public class CriancaController {
         }
 
         jdbc.sql("""
-                UPDATE equipe_crianca SET status = 'inativo'
+                UPDATE equipe_crianca SET status = 'inativo', administrador = false
                 WHERE crianca_id = :childId AND usuario_id = :userId
                 """)
             .param("childId", childId).param("userId", userId).update();
+    }
+
+    private AcessoCriancaService.Vinculo memberForTeamChange(UUID childId, UUID userId) {
+        jdbc.sql("""
+                SELECT c.id FROM criancas c WHERE c.id = :childId AND c.ativo AND c.excluido_em IS NULL
+                AND EXISTS (SELECT 1 FROM equipe_crianca e WHERE e.crianca_id = c.id
+                    AND e.usuario_id = :userId AND e.status = 'ativo')
+                FOR UPDATE OF c
+                """).param("childId", childId).param("userId", userId).query(UUID.class).optional()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Criança não encontrada"));
+        return acesso.requireMember(childId, userId);
     }
 
     @PutMapping("/{childId}/meu-vinculo")
@@ -459,27 +498,29 @@ public class CriancaController {
             encryption.decode(row.diagnostico(), "criancas.diagnostico", id),
             encryption.decode(row.cid10(), "criancas.cid_10", id), row.papel(),
             row.podePublicar(), row.podeComentar(), row.podeVerChat(), row.podeGerenciarMembros(),
-            row.podeEditarCrianca(), row.coordenador(), row.relacaoResponsavel(), row.descricaoRelacao(), row.criadoEm());
+            row.podeEditarCrianca(), row.coordenador(), row.administrador(), row.relacaoResponsavel(), row.descricaoRelacao(), row.criadoEm());
     }
 
     private record StoredChild(UUID id, String nome, String dataNascimento, String fotoUrl,
                                String observacoes, String diagnostico, String cid10,
                                String papel, boolean podePublicar, boolean podeComentar,
                                boolean podeVerChat, boolean podeGerenciarMembros, boolean podeEditarCrianca,
-                               boolean coordenador, String relacaoResponsavel, String descricaoRelacao,
+                               boolean coordenador, boolean administrador, String relacaoResponsavel, String descricaoRelacao,
                                OffsetDateTime criadoEm) {}
 
     public record CriancaResponse(UUID id, String nome, LocalDate dataNascimento, String fotoUrl,
                                   String observacoes, String diagnostico, String cid10,
                                   String papel, boolean podePublicar, boolean podeComentar,
                                   boolean podeVerChat, boolean podeGerenciarMembros,
-                                  boolean podeEditarCrianca, boolean coordenador,
+                                  boolean podeEditarCrianca, boolean coordenador, boolean administrador,
                                   String relacaoResponsavel, String descricaoRelacao,
                                   OffsetDateTime criadoEm) {}
     public record MembroResponse(UUID id, String nome, String tipoUsuario, String especialidade,
                                  String fotoUrl, String papel, String funcaoProfissional,
                                  String relacaoResponsavel, String descricaoFuncao,
                                  String descricaoRelacao, boolean podeGerenciarMembros,
-                                 boolean coordenador, String status) {}
+                                 boolean coordenador, boolean administrador, String status) {}
+    public record AdministratorRequest(@jakarta.validation.constraints.NotNull Boolean administrador) {}
+    private record TeamAuthority(boolean coordenador, boolean administrador) {}
     private record UsuarioTipo(UUID id, String tipo) {}
 }

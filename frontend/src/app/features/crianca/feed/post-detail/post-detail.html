@@ -76,7 +76,7 @@
               <div class="flex flex-wrap items-baseline gap-2">
                 <span class="text-xs font-semibold">{{ c.autorNome }}</span>
                 <span class="text-xs text-base-content/40">{{ c.criadoEm | relativeTime }}</span>
-                @if (c.autorId === auth.currentUser()?.id) {
+                @if (canDeleteComment(c)) {
                   <button type="button" class="btn btn-ghost btn-xs text-error ml-auto"
                     [disabled]="deletingComment() !== null" (click)="deleteComment(c)">Excluir comentário</button>
                 }
