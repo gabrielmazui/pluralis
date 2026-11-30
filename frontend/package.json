@@ -21,6 +21,7 @@
     "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/vite": "^4.3.3",
     "daisyui": "^5.7.47",
+    "docx": "^9.16.2",
     "pdf-lib": "^1.17.1",
     "postcss": "^8.5.28",
     "rxjs": "~7.8.0",

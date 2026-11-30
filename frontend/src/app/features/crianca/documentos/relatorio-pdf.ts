@@ -1,4 +1,5 @@
-import { PdfSection, renderDocumentPdf } from '../../../shared/document-pdf';
+import { ExportFormat, renderDocument } from '../../../shared/document-export';
+import type { PdfSection } from '../../../shared/document-pdf';
 
 export interface Relatorio {
   inicio: string;
@@ -8,22 +9,33 @@ export interface Relatorio {
     modo: string;
     fontesResumidas: number;
     audiosSemTranscricao: number;
-    observacoes: { texto: string }[];
+    observacoes: { tema?: string; texto: string }[];
     fontes: { id: string; data: string; autor: string; texto: string; audios: { texto: string | null }[] }[];
   };
 }
 
 const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' });
 
-export function generateReportPdf(report: Relatorio, child: string) {
+export function exportReport(report: Relatorio, child: string, format: ExportFormat) {
   const { fontes, observacoes, fontesResumidas, audiosSemTranscricao } = report.resultado;
   const sourceDate = (value: string) => value.split('-').reverse().join('/');
   const subtitle = `${child} · ${date.format(new Date(report.inicio))} a ${date.format(new Date(report.fim))}\nGerado por ${report.criadoPor}`;
   if (observacoes.length) {
-    const sections: PdfSection[] = [{
-      title: 'Síntese',
-      paragraphs: [...new Set(observacoes.map(item => item.texto.trim()).filter(Boolean))],
-    }];
+    const topics = new Map<string, PdfSection>();
+    for (const item of observacoes) {
+      const title = item.tema?.trim() || 'Síntese';
+      const key = title.toLocaleLowerCase('pt-BR');
+      const text = item.texto.trim();
+      if (!text) continue;
+      const section = topics.get(key) ?? {
+        title: title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1), paragraphs: [],
+      };
+      for (const paragraph of text.split(/\r?\n\s*\r?\n/).map(part => part.trim()).filter(Boolean)) {
+        if (!section.paragraphs.includes(paragraph)) section.paragraphs.push(paragraph);
+      }
+      topics.set(key, section);
+    }
+    const sections = [...topics.values()];
     sections.push({
       title: 'Cobertura do resumo',
       paragraphs: [
@@ -31,13 +43,13 @@ export function generateReportPdf(report: Relatorio, child: string) {
         ...(audiosSemTranscricao ? [`${audiosSemTranscricao} áudio(s) sem transcrição no momento da geração.`] : []),
       ],
     });
-    return renderDocumentPdf('Resumo do período', subtitle, sections);
+    return renderDocument(format, 'Resumo do período', subtitle, sections);
   }
 
   const notes = [`${fontes.length} registro(s) neste período. Textos e transcrições longos aparecem em trechos.`];
   if (audiosSemTranscricao) notes.push(`${audiosSemTranscricao} áudio(s) sem transcrição quando o relatório foi gerado.`);
   if (report.resultado.modo === 'ia_sem_resumo') {
-    return renderDocumentPdf('Resumo indisponível', subtitle, [{
+    return renderDocument(format, 'Resumo indisponível', subtitle, [{
       title: 'Resumo do período',
       paragraphs: ['A tentativa anterior não produziu um resumo. Gere um novo resumo pela aba Documentos.'],
     }]);
@@ -53,5 +65,5 @@ export function generateReportPdf(report: Relatorio, child: string) {
       ],
     });
   }
-  return renderDocumentPdf('Relatório de registros', subtitle, sections);
+  return renderDocument(format, 'Relatório de registros', subtitle, sections);
 }

@@ -1,0 +1,97 @@
+<div class="space-y-3 mt-4">
+  @if (allowText()) {
+    @for (text of content().texts ?? []; track $index; let index = $index) {
+      <div class="rounded-xl border border-base-300 p-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-sm font-semibold">Bloco de texto {{ index + 1 }}</span>
+          <button type="button" class="btn btn-xs btn-ghost text-error" (click)="removeText(index)">Remover bloco</button>
+        </div>
+        <textarea rows="4" maxlength="20000" [attr.aria-label]="'Bloco de texto ' + (index + 1)" [ngModel]="text"
+          (ngModelChange)="content().texts?.splice(index, 1, $event); changed.emit()" placeholder="Escreva aqui…"></textarea>
+      </div>
+    }
+  }
+  @for (table of content().tables ?? []; track table; let tableIndex = $index) {
+    <div class="border border-base-300 rounded-2xl p-3 space-y-2 bg-base-100">
+      <div class="flex items-center gap-2">
+        <input class="input input-sm input-bordered w-full" aria-label="Título da tabela" placeholder="Título da tabela"
+          maxlength="120" [(ngModel)]="table.title" (ngModelChange)="changed.emit()">
+        <button type="button" class="btn btn-xs btn-ghost text-error" (click)="content().tables?.splice(tableIndex, 1); changed.emit()">Remover tabela</button>
+      </div>
+      <div class="overflow-x-auto rounded-xl border border-base-300">
+        <table class="table table-sm">
+          <thead class="bg-primary/10"><tr>
+            @for (column of table.columns; track $index; let col = $index) {
+              <th>
+                <input class="input input-sm input-bordered min-w-24 w-full" [attr.aria-label]="'Cabeçalho da coluna ' + (col + 1)"
+                  maxlength="120" [(ngModel)]="table.columns[col]" (ngModelChange)="changed.emit()">
+                @if (table.columns.length > 1) {
+                  <button type="button" class="btn btn-xs btn-ghost text-error" [attr.aria-label]="'Remover coluna ' + (col + 1)" (click)="removeColumn(table, col)">×</button>
+                }
+              </th>
+            }
+            <th><span class="sr-only">Ações da linha</span></th>
+          </tr></thead>
+          <tbody>
+            @for (row of table.rows; track row; let rowIndex = $index) {
+              <tr>
+                @for (cell of row; track $index; let col = $index) {
+                  <td><textarea class="textarea textarea-bordered textarea-sm min-w-24 w-full" rows="2" maxlength="1000"
+                    [attr.aria-label]="'Linha ' + (rowIndex + 1) + ', coluna ' + (col + 1)"
+                    [(ngModel)]="row[col]" (ngModelChange)="changed.emit()"></textarea></td>
+                }
+                <td><button type="button" class="btn btn-xs btn-ghost text-error" [attr.aria-label]="'Remover linha ' + (rowIndex + 1)" (click)="table.rows.splice(rowIndex, 1); changed.emit()">×</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-xs btn-outline" [disabled]="table.rows.length >= 40"
+          (click)="table.rows.push(table.columns.map(blankCell)); changed.emit()">+ Linha</button>
+        <button type="button" class="btn btn-xs btn-outline" [disabled]="table.columns.length >= 8" (click)="addColumn(table)">+ Coluna</button>
+      </div>
+    </div>
+  }
+  @for (check of content().checks ?? []; track check; let index = $index) {
+    <div class="flex items-center gap-2">
+      <input type="checkbox" class="checkbox checkbox-sm" [attr.aria-label]="'Marcar item ' + (index + 1)"
+        [(ngModel)]="check.checked" (ngModelChange)="changed.emit()">
+      <input class="input input-sm input-bordered w-full" aria-label="Texto do item" placeholder="Texto do item"
+        maxlength="500" [(ngModel)]="check.label" (ngModelChange)="changed.emit()">
+      <button type="button" class="btn btn-xs btn-ghost text-error" (click)="content().checks?.splice(index, 1); changed.emit()">Remover item</button>
+    </div>
+  }
+  <div class="flex flex-wrap gap-2">
+    @if (allowText()) {
+      <button type="button" class="btn btn-sm btn-outline" [disabled]="(content().texts?.length ?? 0) >= 30" (click)="addText()">+ Texto</button>
+    }
+    <button type="button" class="btn btn-sm btn-outline btn-primary rounded-xl" [disabled]="(content().tables?.length ?? 0) >= 10" (click)="openTableDialog(tableDialog)">+ Tabela</button>
+    <button type="button" class="btn btn-sm btn-outline" [disabled]="(content().checks?.length ?? 0) >= 40" (click)="addCheck()">+ Item de checklist</button>
+  </div>
+</div>
+
+<dialog #tableDialog class="modal" aria-label="Inserir tabela">
+  <form class="modal-box max-w-sm" (ngSubmit)="addTable(tableDialog)">
+    <h2 class="text-lg font-bold">Inserir tabela</h2>
+    <label class="block text-sm font-semibold mt-4">Título opcional
+      <input name="tableTitle" class="input input-bordered w-full mt-1" maxlength="120" placeholder="Ex. Acompanhamento dos objetivos" [(ngModel)]="tableTitle">
+    </label>
+    <div class="grid grid-cols-2 gap-3 mt-3">
+      <label class="text-sm font-semibold">Colunas
+        <select name="columnCount" class="select select-bordered w-full mt-1" [(ngModel)]="columnCount">
+          @for (n of [1, 2, 3, 4, 5, 6, 7, 8]; track n) { <option [ngValue]="n">{{ n }}</option> }
+        </select>
+      </label>
+      <label class="text-sm font-semibold">Linhas
+        <select name="rowCount" class="select select-bordered w-full mt-1" [(ngModel)]="rowCount">
+          @for (n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track n) { <option [ngValue]="n">{{ n }}</option> }
+        </select>
+      </label>
+    </div>
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" (click)="tableDialog.close()">Cancelar</button>
+      <button type="submit" class="btn btn-primary rounded-xl">Inserir tabela</button>
+    </div>
+  </form>
+</dialog>

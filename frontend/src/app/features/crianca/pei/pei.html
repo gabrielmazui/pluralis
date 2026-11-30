@@ -2,45 +2,144 @@
   @if (child(); as current) {
     <a class="btn btn-sm btn-ghost self-start" [routerLink]="['/crianca', current.id, 'documentos']">← Voltar a Documentos</a>
   }
-  <header class="pei-header">
+  <header class="pei-header calm-surface rounded-3xl p-5 sm:p-7">
     <div><span class="eyebrow">PLANO EDUCACIONAL INDIVIDUALIZADO</span><h1>PEI de {{ child()?.nome }}</h1>
-      <p>Seu rascunho pessoal. O PDF inclui apenas os tópicos preenchidos e marcados para inclusão.</p></div>
-    <div class="actions">
-      <button class="btn btn-ghost" [disabled]="!loaded() || busy()" (click)="download()">Baixar PDF</button>
-      <button class="btn btn-primary" [disabled]="!loaded() || busy()" (click)="save()">{{ busy() ? 'Aguarde…' : 'Salvar' }}</button>
+      <p>O rascunho é atualizado automaticamente. Salve uma versão para guardá-la no histórico.</p></div>
+    <div class="actions flex-wrap">
+      <button class="btn btn-ghost text-error disabled:text-base-content/35 disabled:opacity-65"
+        [disabled]="!loaded() || locked() || !canClearDraft()" (click)="resetDialog.showModal()">Limpar rascunho</button>
+      <app-document-export-button buttonClass="btn btn-ghost" [disabled]="!loaded() || locked() || !document().topics.length"
+        (formatSelected)="download($event)" />
+      <button class="btn btn-primary rounded-xl" [disabled]="!loaded() || locked() || !document().topics.length" (click)="save()">Salvar versão</button>
     </div>
   </header>
   <div class="period">
-    <label>Ano <input type="number" min="2000" max="2200" [ngModel]="year" (change)="period(+$any($event.target).value, semester)" [disabled]="busy() || loading()" /></label>
-    <label>Período <select [ngModel]="semester" (ngModelChange)="period(year, $event)" [disabled]="busy() || loading()"><option [ngValue]="1">1º semestre</option><option [ngValue]="2">2º semestre</option></select></label>
-    <span role="status">{{ status() || (dirty() && !loading() ? 'Alterações não salvas' : '') }}</span>
+    <label>Ano <input type="number" min="2000" max="2200" [ngModel]="year" (change)="period(+$any($event.target).value, semester)" [disabled]="locked() || loading()" /></label>
+    <label>Período <select [ngModel]="semester" (ngModelChange)="period(year, $event)" [disabled]="locked() || loading()"><option [ngValue]="1">1º semestre</option><option [ngValue]="2">2º semestre</option></select></label>
+    <span role="status">{{ autosaving() ? 'Atualizando rascunho…' : status() || (dirty() && !loading() ? 'Alterações pendentes' : '') }}</span>
   </div>
-  @if (error()) { <div class="notice" role="alert">{{ error() }} <button class="btn btn-sm btn-ghost" (click)="!dirty() ? load() : null" [disabled]="dirty()">Recarregar</button></div> }
+  @if (error()) { <div class="notice" role="alert">{{ error() }}
+    <button class="btn btn-sm btn-ghost" [disabled]="locked() || autosaving()" (click)="dirty() ? retryDraft() : load()">Tentar novamente</button>
+  </div> }
   @if (loading()) { <p class="loading-text" role="status">Carregando o PEI…</p> }
   @else if (loaded()) {
-    <div class="editor-layout">
-      <nav aria-label="Partes do PEI">
-        <p class="nav-label">PARTES DO DOCUMENTO</p>
-        @for (topic of document().topics; track topic.key) {
-          <button [class.active]="activeKey() === topic.key" [class.hidden-topic]="!topic.enabled" (click)="activeKey.set(topic.key)">
-            {{ topic.title }} @if (!topic.enabled) { <small>oculto</small> }
-          </button>
+    <section class="calm-surface rounded-3xl p-4 sm:p-5 mb-5" aria-labelledby="pei-ai-title">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="pei-ai-title" class="font-bold text-lg">Sugestões para o PEI</h2>
+          <p class="text-sm text-base-content/70">Use um relatório da equipe para preparar propostas de tópicos e complementos.</p>
+        </div>
+        @if (suggestions()?.iaDisponivel) {
+          <button type="button" class="btn btn-primary btn-sm rounded-xl" [disabled]="locked()"
+            (click)="openSuggestionReports(suggestionDialog)">Gerar sugestões com IA</button>
+        } @else if (suggestions()) {
+          <p class="text-sm text-base-content/70">A IA local está desativada.</p>
         }
-        <button [disabled]="busy() || document().topics.length >= 50" (click)="addTopic()">+ Adicionar tópico</button>
+      </div>
+      @if (generatingSuggestions()) {
+        <div role="status" class="flex items-center gap-3 rounded-2xl bg-base-100 p-4 mt-4">
+          <span class="loading loading-ring loading-md text-primary motion-reduce:animate-none" aria-hidden="true"></span>
+          <div><p class="font-semibold">Preparando sugestões</p><p class="text-sm text-base-content/70">A edição fica pausada durante a análise. Você pode voltar a esta página depois.</p></div>
+        </div>
+      }
+      @if (suggestionError()) {
+        <p role="alert" class="text-sm text-error mt-3">{{ suggestionError() }}
+          <button type="button" class="btn btn-xs btn-ghost" (click)="loadSuggestions()">Atualizar</button>
+        </p>
+      }
+      @for (batch of suggestions()?.lotes ?? []; track batch.id) {
+        @if (batch.estado === 'falhou' && $first) {
+          <p class="mt-3 text-sm text-error">A última geração falhou. Você pode tentar de novo.</p>
+        } @else if (batch.estado === 'pronto' && !batch.propostas.length) {
+          <p class="mt-3 text-sm text-base-content/70">Este relatório não produziu sugestões.</p>
+        }
+        @for (proposal of batch.propostas; track proposal.id) {
+          @if (proposal.estado === 'pendente') {
+            <details class="mt-3 rounded-2xl bg-base-100 border border-base-300 p-3">
+              <summary class="cursor-pointer font-semibold">
+                {{ proposal.titulo }} <span class="badge badge-sm badge-outline ml-2">{{ suggestionTemplate(proposal)?.title || 'Escolher tópico' }}</span>
+              </summary>
+              <fieldset class="mt-3 space-y-3" [disabled]="locked()">
+                <label class="block text-sm font-semibold">Tópico do modelo
+                  <select class="select select-bordered w-full" [ngModel]="suggestionTemplate(proposal)?.key ?? ''"
+                    (ngModelChange)="proposal.modelo = $event; proposal.alvo = ''">
+                    <option value="">Escolher tópico</option>
+                    @for (topic of catalog; track topic.key) {
+                      <option [value]="topic.key">{{ topic.title }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="block text-sm font-semibold">Título do subtópico
+                  <input class="input input-bordered w-full" maxlength="160" [(ngModel)]="proposal.titulo">
+                </label>
+                <label class="block text-sm font-semibold">Texto sugerido
+                  <textarea rows="4" maxlength="20000" [(ngModel)]="proposal.texto"></textarea>
+                </label>
+                <app-pei-blocks [content]="proposal" [allowText]="false" />
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="reviewSuggestion(batch.id, proposal, false)">Descartar</button>
+                  <button type="button" class="btn btn-outline btn-sm" (click)="saveSuggestion(batch.id, proposal)">Salvar ajustes</button>
+                  <button type="button" class="btn btn-primary btn-sm" [disabled]="!suggestionTemplate(proposal)" (click)="reviewSuggestion(batch.id, proposal, true)">Aceitar no rascunho</button>
+                </div>
+              </fieldset>
+            </details>
+          }
+        }
+      }
+    </section>
+    <div class="editor-layout" [attr.inert]="generatingSuggestions() ? '' : null">
+      <nav class="topic-nav" aria-label="Partes do PEI">
+        <p class="nav-label">TÓPICOS</p>
+        @for (topic of document().topics; track topic.key) {
+          <div class="topic-row" [class.topic-current]="activeKey() === topic.key">
+            <button type="button" class="topic-link" [attr.aria-current]="activeKey() === topic.key ? 'true' : null"
+              [disabled]="locked()" [class.hidden-topic]="!topic.enabled" (click)="activeKey.set(topic.key)">
+              {{ topic.title }} @if (!topic.enabled) { <small>oculto</small> }
+            </button>
+            <button type="button" class="btn btn-ghost btn-square btn-sm topic-trash text-error" [disabled]="locked()"
+              [attr.aria-label]="'Remover tópico ' + topic.title" (click)="askToRemoveTopic(topic, removeTopicDialog)">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18m-2 0-1 14H6L5 6m4 0V3h6v3m-5 4v6m4-6v6"/></svg>
+            </button>
+          </div>
+        }
+        <button type="button" class="btn btn-sm btn-primary rounded-xl gap-2 topic-add" [disabled]="locked() || document().topics.length >= 50"
+          (click)="createTopicDialog.showModal()">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Novo tópico
+        </button>
       </nav>
       <section class="paper">
         @if (active(); as topic) {
-        <fieldset [disabled]="busy()">
+        <fieldset [disabled]="locked()">
           <div class="section-top">
             <label class="title-label">Título desta parte<input maxlength="160" [(ngModel)]="topic.title" (ngModelChange)="edit()" /></label>
             <label class="include"><input type="checkbox" [(ngModel)]="topic.enabled" (ngModelChange)="edit()" /> Incluir no documento</label>
           </div>
           @if (definition(); as section) {
           @for (field of section.fields; track field.key) {
-            <label class="field">{{ field.label }}
-              <textarea [rows]="field.boxes.length > 1 || field.boxes[0].rect[3] - field.boxes[0].rect[1] > 50 ? 5 : 2" maxlength="20000"
-                [ngModel]="topic.fields[field.key] || ''" (ngModelChange)="topic.fields[field.key] = $event; edit()" placeholder="Escreva aqui…"></textarea>
-            </label>
+            @if (!topic.hiddenFields?.includes(field.key)) {
+              <div class="field">
+                <div class="flex items-center justify-between gap-2">
+                  <label [attr.for]="'pei-field-' + field.key">{{ field.label }}</label>
+                  <button type="button" class="btn btn-xs btn-ghost text-error" (click)="removeTextField(topic, field.key)">Remover campo</button>
+                </div>
+                <textarea [id]="'pei-field-' + field.key" [rows]="field.boxes.length > 1 || field.boxes[0].rect[3] - field.boxes[0].rect[1] > 50 ? 5 : 2" maxlength="20000"
+                  [ngModel]="topic.fields[field.key] || ''" (ngModelChange)="topic.fields[field.key] = $event; edit()" placeholder="Escreva aqui…"></textarea>
+              </div>
+            }
+          }
+          @if (topic.hiddenFields?.length) {
+            <details class="my-3">
+              <summary class="cursor-pointer text-sm font-semibold">Adicionar campos do modelo</summary>
+              <div class="mt-2 flex flex-wrap gap-2">
+                @for (field of section.fields; track field.key) {
+                  @if (topic.hiddenFields?.includes(field.key)) {
+                    <button type="button" class="btn btn-xs btn-outline" (click)="restoreTextField(topic, field.key)">{{ field.label }}</button>
+                  }
+                }
+              </div>
+            </details>
           }
           @if (section.options.length) {
             <p class="hint">Marque apenas o que faz sentido para este estudante.</p>
@@ -49,15 +148,52 @@
             }</div>
           }
           } @else {
-            <label class="field">Conteúdo
-              <textarea rows="8" maxlength="20000" [ngModel]="topic.fields['texto'] || ''"
-                (ngModelChange)="topic.fields['texto'] = $event; edit()"></textarea>
-            </label>
+            @if (!topic.hiddenFields?.includes('texto')) {
+              <div class="field">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="pei-free-text">Texto</label>
+                  <button type="button" class="btn btn-xs btn-ghost text-error" (click)="removeTextField(topic, 'texto')">Remover campo</button>
+                </div>
+                <textarea id="pei-free-text" rows="8" maxlength="20000" [ngModel]="topic.fields['texto'] || ''"
+                  (ngModelChange)="topic.fields['texto'] = $event; edit()"></textarea>
+              </div>
+            }
           }
-          <button class="btn btn-sm btn-ghost text-error" (click)="removeTopic()">Remover tópico</button>
+          <app-pei-blocks [content]="topic" (changed)="edit()" />
+          <div class="mt-6 border-t border-base-300 pt-4 space-y-3">
+            @for (subtopic of topic.subtopics ?? []; track subtopic.key) {
+              <section class="border border-base-300 rounded-2xl p-3 sm:p-4">
+                <div class="flex gap-2 items-center">
+                  <label class="field flex-1 min-w-0">Título do subtópico
+                    <input class="input input-bordered w-full mt-1" maxlength="160" [(ngModel)]="subtopic.title" (ngModelChange)="edit()">
+                  </label>
+                  <button type="button" class="btn btn-xs btn-ghost text-error" (click)="removeSubtopic(topic, subtopic)">Remover subtópico</button>
+                </div>
+                @if (!subtopic.hideText) {
+                  <div class="field">
+                    <div class="flex items-center justify-between gap-2">
+                      <label [attr.for]="'pei-sub-' + subtopic.key">Texto do subtópico</label>
+                      <button type="button" class="btn btn-xs btn-ghost text-error" (click)="removeSubtopicText(subtopic)">Remover campo</button>
+                    </div>
+                    <textarea [id]="'pei-sub-' + subtopic.key" rows="4" maxlength="20000" [(ngModel)]="subtopic.text" (ngModelChange)="edit()"></textarea>
+                  </div>
+                }
+                <app-pei-blocks [content]="subtopic" (changed)="edit()" />
+              </section>
+            }
+            <button type="button" class="btn btn-sm btn-outline btn-primary"
+              [disabled]="(topic.subtopics?.length ?? 0) >= 30" (click)="addSubtopic(topic)">+ Subtópico</button>
+          </div>
         </fieldset>
         } @else {
-          <p>Adicione um tópico para começar a escrever.</p>
+          <div class="pei-empty text-center">
+            <span class="icon rounded-2xl bg-primary/10 text-primary mx-auto" aria-hidden="true">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6m-8 3v7m-3.5-3.5h7"/></svg>
+            </span>
+            <h2 class="font-bold text-lg mt-3">Seu PEI está vazio</h2>
+            <p class="hint mt-1">Crie o primeiro tópico para começar o rascunho.</p>
+            <button type="button" class="btn btn-primary btn-sm rounded-xl mt-4" [disabled]="locked()" (click)="createTopicDialog.showModal()">Criar primeiro tópico</button>
+          </div>
         }
       </section>
     </div>
@@ -68,4 +204,127 @@
       </details>
     }
   }
+  <section class="mt-8" aria-labelledby="pei-history-title">
+    <h2 id="pei-history-title" class="text-lg font-bold">Versões salvas</h2>
+    <p class="text-sm text-base-content/70 mt-1">As versões ficam disponíveis por um ano a partir da data de salvamento.</p>
+    @if (versionError()) { <p role="alert" class="text-sm text-error mt-2">{{ versionError() }}</p> }
+    <ul class="space-y-2 mt-3">
+      @for (version of versions(); track version.id) {
+        <li class="card bg-base-100 shadow-sm">
+          <div class="card-body p-4 flex-row flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="font-bold">PEI de {{ version.ano }} · {{ version.semestre }}º semestre</p>
+              <p class="text-sm text-base-content/70">Salvo em {{ version.criadoEm | date:'dd/MM/yyyy HH:mm':'-0300' }} · Até {{ version.expiraEm | date:'dd/MM/yyyy':'-0300' }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-ghost" [disabled]="locked() || !loaded()" (click)="restore(version)">Editar como rascunho</button>
+              <app-document-export-button [disabled]="locked() || !loaded()" (formatSelected)="download($event, version)" />
+              <button type="button" class="btn btn-sm btn-ghost text-error" [disabled]="locked()" (click)="askToRemoveVersion(version, versionDialog)">Excluir versão</button>
+            </div>
+          </div>
+        </li>
+      } @empty {
+        @if (!versionError() && loaded()) { <li class="text-sm text-base-content/70">Nenhuma versão salva.</li> }
+      }
+    </ul>
+  </section>
 </main>
+
+<dialog #suggestionDialog class="modal" aria-labelledby="choose-pei-report"
+  (cancel)="queuingSuggestions() ? $event.preventDefault() : null">
+  <div class="modal-box max-w-lg">
+    <h2 id="choose-pei-report" class="font-bold text-lg">Escolher relatório</h2>
+    @if (loadingReports()) {
+      <p role="status" class="mt-4">Carregando relatórios…</p>
+    } @else if (suggestionReports().length) {
+      <label class="block mt-4 text-sm font-semibold">Relatório da equipe
+        <select class="select select-bordered w-full mt-1" [(ngModel)]="selectedReport" [disabled]="queuingSuggestions()">
+          <option value="">Selecione um relatório</option>
+          @for (report of suggestionReports(); track report.id) {
+            <option [value]="report.id">{{ report.inicio | date:'dd/MM/yyyy':'-0300' }} a {{ report.fim | date:'dd/MM/yyyy':'-0300' }} · {{ report.criadoPor }}</option>
+          }
+        </select>
+      </label>
+    } @else if (!suggestionError()) {
+      <p class="text-sm text-base-content/70 mt-4">Nenhum relatório pronto disponível para analisar neste PEI.</p>
+    }
+    @if (suggestionError() || error()) {
+      <p role="alert" class="text-sm text-error mt-3">{{ suggestionError() || error() }}</p>
+    }
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" [disabled]="queuingSuggestions()" (click)="suggestionDialog.close()">Cancelar</button>
+      <button type="button" class="btn btn-primary" [disabled]="!selectedReport || locked()" (click)="suggest(suggestionDialog)">Gerar sugestões</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog #versionDialog class="modal" aria-labelledby="delete-pei-version-title"
+  (cancel)="busy() ? $event.preventDefault() : null" (close)="versionDialog.open ? null : versionToRemove.set(null)">
+  <div class="modal-box max-w-md">
+    <h2 id="delete-pei-version-title" class="text-lg font-bold">Excluir versão do PEI?</h2>
+    @if (versionToRemove(); as version) {
+      <p class="text-sm text-base-content/70 mt-2">
+        A versão de {{ version.ano }}, salva em {{ version.criadoEm | date:'dd/MM/yyyy HH:mm':'-0300' }}, será removida do histórico.
+      </p>
+    }
+    @if (removeVersionError()) { <p role="alert" class="alert alert-error mt-4">{{ removeVersionError() }}</p> }
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" autofocus [disabled]="locked()" (click)="versionDialog.close()">Cancelar</button>
+      <button type="button" class="btn btn-error" [disabled]="locked()" (click)="removeVersion(versionDialog)">Excluir versão</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog #removeTopicDialog class="modal" aria-labelledby="remove-topic-title" aria-describedby="remove-topic-description"
+  (close)="removeTopicDialog.open ? null : topicToRemove.set(null)">
+  <div class="modal-box max-w-md">
+    <h2 id="remove-topic-title" class="font-bold text-lg">Remover tópico?</h2>
+    <p id="remove-topic-description" class="text-sm text-base-content/70 mt-2">
+      O tópico <strong>{{ topicToRemove()?.title }}</strong> será removido do rascunho.
+    </p>
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" autofocus (click)="removeTopicDialog.close()">Cancelar</button>
+      <button type="button" class="btn btn-error" (click)="removeTopic(removeTopicDialog)">Remover tópico</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog #resetDialog class="modal" aria-labelledby="reset-pei-title">
+  <div class="modal-box max-w-md">
+    <h2 id="reset-pei-title" class="text-lg font-bold">Limpar rascunho?</h2>
+    <p class="text-sm text-base-content/70 mt-2">Todos os tópicos deste período serão apagados do rascunho. Você pode recuperar uma versão pelo histórico.</p>
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" autofocus (click)="resetDialog.close()">Cancelar</button>
+      <button type="button" class="btn btn-error" (click)="reset(resetDialog)">Limpar rascunho</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog #createTopicDialog class="modal" aria-labelledby="create-pei-topic-title">
+  <div class="modal-box max-w-lg">
+    <h2 id="create-pei-topic-title" class="text-xl font-black">Novo tópico</h2>
+    <button type="button" class="btn btn-outline btn-primary w-full justify-start rounded-xl mt-4"
+      [disabled]="locked()" (click)="addTopic(); createTopicDialog.close()">+ Criar tópico livre</button>
+
+    <div class="mt-5">
+      <h3 class="font-bold">Tópicos do modelo</h3>
+      @if (availableTemplates().length) {
+        <ul class="template-list mt-2">
+          @for (template of availableTemplates(); track template.key) {
+            <li>
+              <button type="button" class="template-choice w-full text-left"
+                [disabled]="locked()" (click)="addTopic(template.key); createTopicDialog.close()">
+                <span>{{ template.title }}</span><span aria-hidden="true">+</span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="text-sm text-base-content/65 mt-2">Todos os tópicos do modelo já foram adicionados.</p>
+      }
+    </div>
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" autofocus (click)="createTopicDialog.close()">Cancelar</button>
+    </div>
+  </div>
+</dialog>

@@ -7,7 +7,11 @@ import { RouterLink } from '@angular/router';
 import { EMPTY, catchError, distinctUntilChanged, exhaustMap, filter, firstValueFrom, map, switchMap, timer } from 'rxjs';
 import { environment } from '../../../../environments/environment.development';
 import { CriancaStateService } from '../crianca-state.service';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state';
+import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner';
 import type { Relatorio } from './relatorio-pdf';
+import { downloadDocument, ExportFormat } from '../../../shared/document-export';
+import { DocumentExportButtonComponent } from '../../../shared/components/document-export-button';
 
 interface Resumo {
   id: string;
@@ -28,7 +32,7 @@ interface Listagem {
 }
 
 @Component({
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, EmptyStateComponent, LoadingSpinnerComponent, DocumentExportButtonComponent],
   templateUrl: './documentos.html',
   styleUrl: './documentos.css',
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
@@ -49,12 +53,22 @@ export class DocumentosComponent {
     return current?.url === this.url() ? current.data : null;
   });
   busy = signal(false);
+  private requestingReport = signal(false);
+  private pendingReport = signal<{ url: string; id: string } | null>(null);
   error = signal('');
+  deleteTarget = signal<{ report: Resumo; url: string } | null>(null);
+  deleteError = signal('');
+  status = signal('');
   months = 1;
   useAi = true;
-  active = computed(() => this.listing()?.relatorios.some(report => (
+  private activeReport = computed(() => this.listing()?.relatorios.find(report => (
     report.estado === 'pendente' || report.estado === 'processando'
   )));
+  generationStage = computed(() => {
+    if (this.activeReport()?.estado === 'processando') return 'Preparando o relatório';
+    if (this.activeReport()?.estado === 'pendente' || this.pendingReport()?.url === this.url()) return 'Na fila de geração';
+    return this.requestingReport() ? 'Enviando o pedido' : '';
+  });
   states: Record<Resumo['estado'], string> = {
     pendente: 'Aguardando geração', processando: 'Gerando relatório', pronto: 'Disponível', falhou: 'Falha na geração',
   };
@@ -65,7 +79,7 @@ export class DocumentosComponent {
       switchMap(({ url }) => {
         if (!url) return EMPTY;
         return timer(0, 3500).pipe(
-          filter(tick => tick % 9 === 0 || !this.listing() || !!this.active()),
+          filter(tick => tick % 9 === 0 || !this.listing() || !!this.generationStage()),
           exhaustMap(() => this.http.get<Listagem>(url).pipe(catchError(() => {
             this.error.set('Não foi possível consultar os relatórios.');
             return EMPTY;
@@ -73,7 +87,13 @@ export class DocumentosComponent {
         );
       }),
       takeUntilDestroyed(),
-    ).subscribe(listing => this.listingData.set(listing));
+    ).subscribe(listing => {
+      this.listingData.set(listing);
+      const pending = this.pendingReport();
+      if (pending?.url === listing.url) {
+        this.pendingReport.set(null);
+      }
+    });
   }
 
   refresh() {
@@ -82,38 +102,68 @@ export class DocumentosComponent {
   }
 
   async generate() {
+    if (this.generationStage()) return;
     await this.run(async url => {
-      await firstValueFrom(this.http.post(url, { meses: this.months, usarIa: this.useAi && this.listing()?.iaDisponivel }));
-      this.refresh();
+      this.requestingReport.set(true);
+      try {
+        const report = await firstValueFrom(this.http.post<{ id: string }>(url, {
+          meses: this.months, usarIa: this.useAi && this.listing()?.iaDisponivel,
+        }));
+        this.pendingReport.set({ url, id: report.id });
+        this.refresh();
+      } finally {
+        this.requestingReport.set(false);
+      }
     }, 'Não foi possível solicitar o relatório.');
   }
 
-  async remove(report: Resumo) {
-    if (!confirm('Excluir este relatório para toda a equipe profissional?')) return;
-    await this.run(async url => {
-      await firstValueFrom(this.http.delete(url + '/' + report.id));
-      this.refresh();
-    }, 'Não foi possível excluir o relatório.');
+  askToRemove(report: Resumo, dialog: HTMLDialogElement) {
+    const url = this.url();
+    if (this.busy() || !url) return;
+    this.deleteError.set('');
+    this.status.set('');
+    this.deleteTarget.set({ report, url });
+    dialog.showModal();
   }
 
-  async download(report: Resumo) {
+  async remove(dialog: HTMLDialogElement) {
+    const target = this.deleteTarget();
+    if (!target) return;
+    if (target.url !== this.url()) {
+      dialog.close();
+      return;
+    }
+    await this.run(async url => {
+      await firstValueFrom(this.http.delete(url + '/' + target.report.id));
+      const current = this.listingData();
+      if (current?.url === url) {
+        const data = current.data;
+        this.listingData.set({ url, data: { ...data, relatorios: data.relatorios.filter(item => item.id !== target.report.id) } });
+      }
+      if (this.pendingReport()?.id === target.report.id) this.pendingReport.set(null);
+      dialog.close();
+      this.status.set('Relatório excluído.');
+      this.refresh();
+    }, 'Não foi possível excluir o relatório.', this.deleteError);
+  }
+
+  async download(report: Resumo, format: ExportFormat) {
     const child = this.child()?.nome ?? '';
     await this.run(async url => {
       const detail = await firstValueFrom(this.http.get<Relatorio>(url + '/' + report.id));
-      const { generateReportPdf } = await import('./relatorio-pdf');
-      const { downloadPdf } = await import('../../../shared/document-pdf');
-      downloadPdf(await generateReportPdf(detail, child), 'relatorio-' + report.fim.slice(0, 10) + '.pdf');
+      const { exportReport } = await import('./relatorio-pdf');
+      downloadDocument(await exportReport(detail, child, format), 'relatorio-' + report.fim.slice(0, 10) + '.' + format);
     }, 'Não foi possível baixar o relatório.');
   }
 
-  private async run(action: (url: string) => Promise<void>, fallback: string) {
+  private async run(action: (url: string) => Promise<void>, fallback: string, feedback = this.error) {
     if (this.busy() || !this.url()) return;
     this.busy.set(true);
-    this.error.set('');
+    feedback.set('');
     try {
       await action(this.url());
     } catch (error) {
-      this.error.set(error instanceof HttpErrorResponse ? error.error?.message || fallback : fallback);
+      feedback.set(error instanceof HttpErrorResponse ? error.error?.message || fallback : fallback);
     } finally {
       this.busy.set(false);
     }

@@ -1,116 +1,142 @@
-<main class="w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
-  <header class="page-heading calm-surface rounded-[2rem] p-5 sm:p-8">
-    @if (child(); as current) { <p>{{ current.nome }}</p> }
-    <h1>Documentos</h1>
+<main class="w-full max-w-4xl mx-auto px-4 py-6 space-y-6">
+  <header class="calm-surface rounded-3xl p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Documentos</h1>
+      @if (child(); as current) { <p class="text-sm text-base-content/70 mt-1">{{ current.nome }}</p> }
+    </div>
+    <a class="btn btn-outline btn-primary rounded-2xl self-start sm:self-auto" routerLink="pei">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19a2 2 0 0 1 2-2h14M6 2h14v20H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm2 5h8m-8 4h6"/></svg>
+      Meu PEI
+    </a>
   </header>
 
-  <div class="documents-layout">
-    <section class="document-panel reports-panel rounded-3xl" aria-labelledby="reports-title">
-      <header class="panel-heading">
-        <span class="document-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 12h8m-8 4h6"/></svg>
-        </span>
-        <div>
-          <h2 id="reports-title">Relatórios de registros</h2>
-          @if (listing(); as data) {
-            <p>Disponíveis à equipe profissional por {{ data.retencaoDias }} dias.</p>
-          }
-        </div>
-      </header>
+  @if (error()) {
+    <div role="alert" class="alert alert-error">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-sm" (click)="refresh()">Atualizar lista</button>
+    </div>
+  }
+  <p role="status" [class.sr-only]="!status()" class="text-sm font-semibold text-success">{{ status() }}</p>
 
-      @if (error()) {
-        <div role="alert" class="alert alert-error">
-          <span>{{ error() }}</span>
-          <button class="btn btn-sm" (click)="refresh()">Atualizar lista</button>
-        </div>
-      }
-
-      @if (listing(); as data) {
-        @if (data.podeGerar) {
-          <form class="report-form" (ngSubmit)="generate()">
-            <h3>Novo relatório</h3>
-            <div class="form-controls">
-              <label class="period-field" for="report-period">
-                <span>Período</span>
-                <select id="report-period" class="select select-bordered" [(ngModel)]="months" name="months">
-                  @for (n of [1, 2, 3, 4, 5, 6]; track n) {
-                    <option [ngValue]="n">{{ n === 1 ? 'Último mês' : 'Últimos ' + n + ' meses' }}</option>
-                  }
+  @if (listing(); as data) {
+    @if (data.podeGerar) {
+      <section class="card bg-base-100 border border-base-300 shadow-sm" aria-labelledby="generate-report-title">
+        <form class="card-body p-5" (ngSubmit)="generate()">
+          <div class="mb-2">
+            <h2 id="generate-report-title" class="text-lg font-bold">Novo relatório</h2>
+            <p class="text-sm text-base-content/65">Escolha o período e o tipo de relatório.</p>
+          </div>
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="flex flex-col gap-1 grow">
+              <span class="text-sm font-semibold">Período</span>
+              <select class="select select-bordered rounded-xl w-full" [(ngModel)]="months" name="months" [disabled]="!!generationStage()">
+                @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+                  <option [ngValue]="n">{{ n === 1 ? 'Último mês' : 'Últimos ' + n + ' meses' }}</option>
+                }
+              </select>
+            </label>
+            @if (data.iaDisponivel) {
+              <label class="flex flex-col gap-1 grow">
+                <span class="text-sm font-semibold">Formato</span>
+                <select class="select select-bordered rounded-xl w-full" [(ngModel)]="useAi" name="format" [disabled]="!!generationStage()">
+                  <option [ngValue]="true">Resumo com IA</option>
+                  <option [ngValue]="false">Cronológico</option>
                 </select>
               </label>
-              @if (data.iaDisponivel) {
-                <fieldset>
-                  <legend>Formato</legend>
-                  <div class="format-options">
-                    <label class="format-option">
-                      <input type="radio" name="format" [value]="false" [(ngModel)]="useAi">
-                      <span><strong>Cronológico</strong><small>Registros e transcrições por data</small></span>
-                    </label>
-                    <label class="format-option">
-                      <input type="radio" name="format" [value]="true" [(ngModel)]="useAi">
-                      <span><strong>Resumo com IA</strong><small>Síntese do período em texto corrido</small></span>
-                    </label>
-                  </div>
-                </fieldset>
-              }
-            </div>
-            <div class="form-footer">
-              <button class="btn btn-primary rounded-2xl" [disabled]="busy() || active()">
-                {{ active() ? 'Gerando relatório…' : data.iaDisponivel && useAi ? 'Gerar resumo' : 'Gerar relatório' }}
-              </button>
-            </div>
-          </form>
-        }
+            }
+            <button type="submit" class="btn btn-primary rounded-xl w-full sm:w-auto" [disabled]="busy() || !!generationStage()">
+              @if (generationStage()) { <span class="loading loading-spinner loading-xs motion-reduce:animate-none" aria-hidden="true"></span> }
+              {{ generationStage() ? 'Gerando…' : data.iaDisponivel && useAi ? 'Gerar resumo' : 'Gerar relatório' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
 
-        <div class="history-heading">
-          <h3>Histórico de relatórios</h3>
-          <button type="button" class="btn btn-sm btn-ghost" (click)="refresh()">Atualizar</button>
+    @if (generationStage(); as stage) {
+      <div class="calm-surface rounded-3xl p-4 sm:p-5 flex items-center gap-4" role="status">
+        <span class="report-orbit rounded-2xl bg-primary/10 text-primary shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 12h8m-8 4h6"/></svg>
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="font-bold">{{ stage }}</p>
+          <p class="text-sm text-base-content/70">O relatório aparece no histórico assim que estiver pronto.</p>
+          <div class="report-progress" aria-hidden="true"></div>
         </div>
-        @if (data.relatorios.length) {
-          <ul class="report-list">
-            @for (report of data.relatorios; track report.id) {
-              <li class="report-row">
-                <div class="report-details">
-                  <div class="report-title">
-                    <p>{{ report.inicio | date:'dd/MM/yyyy':'-0300' }} a {{ report.fim | date:'dd/MM/yyyy':'-0300' }}</p>
-                    <span class="report-status" [attr.data-state]="report.estado" role="status">{{ states[report.estado] }}</span>
+      </div>
+    }
+
+    <section aria-labelledby="reports-title">
+      <header class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 id="reports-title" class="text-lg font-bold">Relatórios da equipe</h2>
+          <p class="text-sm text-base-content/65">Disponíveis à equipe profissional por {{ data.retencaoDias }} dias.</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" (click)="refresh()">Atualizar</button>
+      </header>
+
+      @if (data.relatorios.length) {
+        <ul class="flex flex-col gap-3">
+          @for (report of data.relatorios; track report.id) {
+            <li class="card bg-base-100 shadow-sm">
+              <div class="card-body p-4 sm:p-5 flex-row items-start sm:items-center flex-wrap gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-primary/10 text-primary grid place-items-center shrink-0" aria-hidden="true">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 12h8m-8 4h6"/></svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h3 class="font-bold">{{ report.inicio | date:'dd/MM/yyyy':'-0300' }} a {{ report.fim | date:'dd/MM/yyyy':'-0300' }}</h3>
+                    <span class="badge badge-sm" [class.badge-success]="report.estado === 'pronto'"
+                      [class.badge-error]="report.estado === 'falhou'" [class.badge-warning]="report.estado === 'pendente' || report.estado === 'processando'">
+                      {{ states[report.estado] }}
+                    </span>
                   </div>
-                  <p class="muted">{{ report.criadoPor }}
+                  <p class="text-sm text-base-content/65 mt-1">{{ report.criadoPor }}
                     @if (report.estado === 'pronto') { · Expira em {{ report.expiraEm | date:'dd/MM/yyyy':'-0300' }} }
                   </p>
-                  @if (report.erro) { <p class="text-error text-sm">{{ report.erro }}</p> }
+                  @if (report.erro) { <p class="text-sm text-error mt-1">{{ report.erro }}</p> }
                 </div>
-                <div class="report-actions">
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   @if (report.estado === 'pronto') {
-                    <button class="btn btn-sm btn-outline" [disabled]="busy()" (click)="download(report)">Baixar PDF</button>
+                    <app-document-export-button [disabled]="busy()" (formatSelected)="download(report, $event)" />
                   }
                   @if (data.podeGerar) {
-                    <button class="btn btn-sm btn-ghost text-error" [disabled]="busy()" (click)="remove(report)">Excluir</button>
+                    <button type="button" class="btn btn-sm btn-ghost text-error" [disabled]="busy()" (click)="askToRemove(report, deleteDialog)">Excluir</button>
                   }
                 </div>
-              </li>
-            }
-          </ul>
-        } @else {
-          <div class="reports-empty">
-            <p>Nenhum relatório gerado</p>
-            <small>{{ data.podeGerar ? 'Escolha um período para gerar o primeiro PDF.' : 'Os relatórios da equipe aparecerão aqui.' }}</small>
-          </div>
-        }
-      } @else if (!error()) {
-        <p class="reports-empty muted" role="status">Carregando relatórios…</p>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-empty-state titulo="Nenhum relatório gerado"
+          [descricao]="data.podeGerar ? 'Escolha um período para gerar o primeiro relatório.' : 'Os relatórios da equipe aparecerão aqui.'" />
       }
     </section>
-
-    <section class="document-panel pei-panel calm-surface rounded-3xl" aria-labelledby="pei-title">
-      <span class="document-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M4 19a2 2 0 0 1 2-2h14M6 2h14v20H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm2 5h8m-8 4h6"/></svg>
-      </span>
-      <div>
-        <h2 id="pei-title">Meu PEI</h2>
-        <p>Rascunho pessoal do Plano Educacional Individualizado, salvo por ano e semestre.</p>
-      </div>
-      <a class="btn btn-outline btn-primary rounded-2xl" routerLink="pei">Abrir meu PEI <span aria-hidden="true">→</span></a>
-    </section>
-  </div>
+  } @else if (!error()) {
+    <app-loading-spinner />
+  }
 </main>
+
+<dialog #deleteDialog class="modal" aria-labelledby="delete-report-title" aria-describedby="delete-report-description"
+  (cancel)="busy() ? $event.preventDefault() : null" (close)="deleteDialog.open ? null : deleteTarget.set(null)">
+  <div class="modal-box max-w-md">
+    <h2 id="delete-report-title" class="font-bold text-lg">Excluir relatório?</h2>
+    @if (deleteTarget()?.report; as report) {
+      <p class="font-semibold text-sm mt-3">{{ report.inicio | date:'dd/MM/yyyy':'-0300' }} a {{ report.fim | date:'dd/MM/yyyy':'-0300' }}</p>
+    }
+    <p id="delete-report-description" class="text-sm text-base-content/70 mt-2">
+      O relatório será removido para toda a equipe profissional.
+    </p>
+    @if (deleteError()) {
+      <p role="alert" class="alert alert-error mt-4">{{ deleteError() }}</p>
+    }
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" autofocus [disabled]="busy()" (click)="deleteDialog.close()">Cancelar</button>
+      <button type="button" class="btn btn-error" [disabled]="busy()" (click)="remove(deleteDialog)">
+        @if (busy()) { <span class="loading loading-spinner loading-sm"></span> }
+        {{ busy() ? 'Excluindo…' : 'Excluir relatório' }}
+      </button>
+    </div>
+  </div>
+</dialog>

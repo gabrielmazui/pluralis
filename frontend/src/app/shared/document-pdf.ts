@@ -3,6 +3,8 @@ import { PDFDocument, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 export interface PdfSection {
   title: string;
   paragraphs: string[];
+  level?: 2;
+  tables?: { title: string; columns: string[]; rows: string[][] }[];
 }
 
 export async function renderDocumentPdf(
@@ -34,19 +36,50 @@ export async function renderDocumentPdf(
     }
   }
 
+  function writeTable(table: NonNullable<PdfSection['tables']>[number]) {
+    const columnWidth = (width - 2 * margin) / table.columns.length;
+    function row(cells: string[], header = false) {
+      const font = header ? bold : regular;
+      const lines = cells.map(cell => wrap(cell, font, 9, columnWidth - 12));
+      const lineCount = Math.max(...lines.map(cell => cell.length));
+      for (let first = 0; first < lineCount;) {
+        ensure(20);
+        const count = Math.min(lineCount - first, Math.floor((y - margin - 8) / 12));
+        const rowHeight = count * 12 + 8;
+        lines.forEach((cell, col) => {
+          const x = margin + col * columnWidth;
+          page.drawRectangle({ x, y: y - rowHeight, width: columnWidth, height: rowHeight,
+            borderWidth: .5, borderColor: accent, ...(header ? { color: rgb(.91, .95, .96) } : {}) });
+          cell.slice(first, first + count).forEach((line, index) => {
+            page.drawText(line, { x: x + 6, y: y - 13 - index * 12, size: 9, font, color: ink });
+          });
+        });
+        first += count;
+        y -= rowHeight;
+      }
+    }
+    ensure(50);
+    if (table.title) write(table.title, bold, 11);
+    row(table.columns, true);
+    for (const cells of table.rows) row(cells);
+    y -= 10;
+  }
+
   write(title, bold, 25, accent);
   y -= 6;
   write(subtitle, regular, 11);
   y -= 18;
   for (const section of sections) {
-    const headingHeight = wrap(section.title, bold, 14, width - 2 * margin).length * 21;
+    const headingSize = section.level === 2 ? 11 : 14;
+    const headingHeight = wrap(section.title, bold, headingSize, width - 2 * margin).length * headingSize * 1.5;
     ensure(headingHeight + 24);
-    write(section.title, bold, 14, accent);
+    write(section.title, bold, headingSize, accent);
     y -= 4;
     for (const paragraph of section.paragraphs) {
       write(paragraph, regular, 11);
       y -= 7;
     }
+    for (const table of section.tables ?? []) writeTable(table);
     y -= 12;
   }
   const pages = pdf.getPages();
@@ -84,13 +117,4 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
     lines.push(line);
   }
   return lines;
-}
-
-export function downloadPdf(bytes: Uint8Array, filename: string) {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

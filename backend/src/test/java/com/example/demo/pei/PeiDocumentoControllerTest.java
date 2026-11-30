@@ -13,13 +13,22 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class PeiDocumentoControllerTest {
+    @Test void readsSubtopicsSavedBeforeTextVisibilityWasAdded() {
+        var mapper = new ObjectMapper();
+        var legacy = mapper.readValue("""
+            {"key":"revisao","title":"Revisão","text":"Texto salvo"}
+            """, PeiDocumentoController.Subtopic.class);
+        assertEquals("Texto salvo", legacy.text());
+        assertFalse(legacy.hideText());
+    }
+
     @Test void validatesDocumentContents() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             var validator = factory.getValidator();
-            var topic = new PeiDocumentoController.Topic("objetivo", "Objetivo", true, Map.of("acao", "Pedir ajuda"), List.of());
+            var topic = new PeiDocumentoController.Topic("objetivo", "Objetivo", true, Map.of("acao", "Pedir ajuda"), List.of(), null, null, null, null, null);
             assertTrue(validator.validate(new PeiDocumentoController.Document(0, List.of(topic))).isEmpty());
             assertFalse(validator.validate(new PeiDocumentoController.Document(-1, List.of(topic))).isEmpty());
-            var invalid = new PeiDocumentoController.Topic("objetivo", "", true, Map.of("acao", "x".repeat(20001)), List.of());
+            var invalid = new PeiDocumentoController.Topic("objetivo", "", true, Map.of("acao", "x".repeat(20001)), List.of(), null, null, null, null, null);
             assertFalse(validator.validate(new PeiDocumentoController.Document(0, List.of(invalid))).isEmpty());
         }
     }

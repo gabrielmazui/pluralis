@@ -70,7 +70,7 @@ export const routes: Routes = [
           { path: 'feed', loadComponent: () => import('./features/crianca/feed/feed').then(m => m.FeedComponent) },
           { path: 'chat', loadComponent: () => import('./features/crianca/chat/chat').then(m => m.ChatComponent) },
           { path: 'pei', redirectTo: 'documentos/pei', pathMatch: 'full' },
-          { path: 'documentos/pei', canActivate: [profissionalGuard], canDeactivate: [(component: { canLeave: () => boolean }) => component.canLeave()], loadComponent: () => import('./features/crianca/pei/pei').then(m => m.PeiComponent) },
+          { path: 'documentos/pei', canActivate: [profissionalGuard], canDeactivate: [(component: { canLeave: () => Promise<boolean> }) => component.canLeave()], loadComponent: () => import('./features/crianca/pei/pei').then(m => m.PeiComponent) },
           { path: 'documentos', canActivate: [profissionalGuard], loadComponent: () => import('./features/crianca/documentos/documentos').then(m => m.DocumentosComponent) },
           { path: 'glossario', loadComponent: () => import('./features/crianca/glossario/glossario').then(m => m.GlossarioComponent) },
           { path: 'equipe', loadComponent: () => import('./features/crianca/equipe/equipe').then(m => m.EquipeComponent) },

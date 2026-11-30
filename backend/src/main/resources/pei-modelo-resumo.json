@@ -1,0 +1,413 @@
+[
+  {
+    "key": "identificacao",
+    "title": "Identificação do estudante",
+    "fields": [
+      "Escola",
+      "Elaborado por",
+      "Data de elaboração",
+      "Nome completo",
+      "Data de nascimento",
+      "Idade",
+      "Série/ano",
+      "Equipe responsável"
+    ],
+    "options": []
+  },
+  {
+    "key": "anamnese",
+    "title": "Anamnese",
+    "fields": [
+      "Texto"
+    ],
+    "options": []
+  },
+  {
+    "key": "checklist",
+    "title": "Resultados de checklists",
+    "fields": [
+      "Texto"
+    ],
+    "options": []
+  },
+  {
+    "key": "protocolo",
+    "title": "Protocolo aplicado",
+    "fields": [
+      "Texto"
+    ],
+    "options": []
+  },
+  {
+    "key": "resultado_protocolo",
+    "title": "Resultados do protocolo",
+    "fields": [
+      "Texto"
+    ],
+    "options": []
+  },
+  {
+    "key": "observacao_sala",
+    "title": "Observação em sala de aula",
+    "fields": [
+      "Texto"
+    ],
+    "options": []
+  },
+  {
+    "key": "observacao_recreio",
+    "title": "Observação no recreio",
+    "fields": [
+      "Texto"
+    ],
+    "options": []
+  },
+  {
+    "key": "observacao_outros",
+    "title": "Observação em outros ambientes",
+    "fields": [
+      "Texto"
+    ],
+    "options": []
+  },
+  {
+    "key": "estudo_caso",
+    "title": "Estudo de caso",
+    "fields": [
+      "Estudo de caso"
+    ],
+    "options": []
+  },
+  {
+    "key": "objetivo",
+    "title": "Objetivo 1",
+    "fields": [
+      "Ação mensurável",
+      "Antecedente",
+      "Ambiente",
+      "Critério de acerto",
+      "Dias consecutivos",
+      "Passos de ensino"
+    ],
+    "options": []
+  },
+  {
+    "key": "objetivo_2",
+    "title": "Objetivo 2",
+    "fields": [
+      "Ação mensurável",
+      "Antecedente",
+      "Ambiente",
+      "Critério de acerto",
+      "Dias consecutivos",
+      "Passos de ensino"
+    ],
+    "options": []
+  },
+  {
+    "key": "adaptacao_ambiente",
+    "title": "Adaptações de ambiente",
+    "fields": [
+      "Lugar para sentar",
+      "Organização da sala",
+      "Canto para se acalmar",
+      "Horário de entrada",
+      "Horário de saída",
+      "Alimentação",
+      "Recreio",
+      "Outras adaptações"
+    ],
+    "options": []
+  },
+  {
+    "key": "recursos",
+    "title": "Recursos",
+    "fields": [
+      "Especificar opção / outros 1",
+      "Especificar opção / outros 2",
+      "Especificar opção / outros 3",
+      "Especificar opção / outros 4"
+    ],
+    "options": [
+      "Ábaco",
+      "Material concreto de Matemática",
+      "Régua de leitura",
+      "Lupa",
+      "Material ampliado",
+      "Impressão em braille",
+      "Leitor de tela",
+      "Audiodescrição",
+      "Calculadora",
+      "Computador",
+      "Tablet",
+      "Plano inclinado",
+      "Comunicação Alternativa (CAA)",
+      "Cartões de comunicação",
+      "Folha grossa",
+      "Agenda visual",
+      "Checklist visual",
+      "Folhas A3",
+      "Adaptador de lápis",
+      "Lápis engrossado",
+      "Guia para escrita",
+      "Tesoura adaptada",
+      "Recursos visuais",
+      "Apoio antiderrapante na mesa",
+      "Tecnologia assistiva",
+      "Material tátil"
+    ]
+  },
+  {
+    "key": "adaptacao_material",
+    "title": "Adaptação de material",
+    "fields": [],
+    "options": [
+      "Caderno adaptado",
+      "Caderno com pauta ampliada",
+      "Caderno sem pauta",
+      "Livro ampliado",
+      "Livro digital",
+      "Livro em braille",
+      "Material impresso ampliado",
+      "Material com alto contraste",
+      "Textos CAIXA ALTA",
+      "Folhas avulsas",
+      "Uso de recursos concretos",
+      "Textos com imagens",
+      "Uso de material plastificado",
+      "Uso de material tátil",
+      "Uso de material visual"
+    ]
+  },
+  {
+    "key": "adaptacao_sala",
+    "title": "Adaptação da sala de aula",
+    "fields": [],
+    "options": [
+      "Mesa adaptada",
+      "Cadeira adaptada",
+      "Apoio para os pés",
+      "Lugar estratégico para sentar (Frente, fundo, lado do professor)",
+      "Organização fixa do lugar na sala",
+      "Espaço delimitado com dicas visuais",
+      "Redução de ruídos",
+      "Espaço para regulação sensorial",
+      "Espaço com itens de preferência",
+      "Espaço para circular",
+      "Área livre para movimento",
+      "Redução de estímulos visuais"
+    ]
+  },
+  {
+    "key": "adaptacao_atividade",
+    "title": "Adaptação de atividades",
+    "fields": [
+      "Outros 1"
+    ],
+    "options": [
+      "Redução da quantidade de atividades",
+      "Redução da quantidade de questões",
+      "Atividades com material concreto",
+      "Atividades divididas em etapas pequenas",
+      "Atividades com apoio visual",
+      "Questões de ligar",
+      "Substituição da escrita por marcar",
+      "Questões de circular",
+      "Questões de completar",
+      "Questões de múltipla escolha",
+      "Questões de colocar com igual (=)",
+      "Respostas por colagem",
+      "Respostas por apontar",
+      "Respostas por múltipla escolha",
+      "Atividade prática (fazer)",
+      "Atividade oral",
+      "Atividade digitada",
+      "Atividade em pequeno grupo",
+      "Atividade individual",
+      "Atividade em dupla"
+    ]
+  },
+  {
+    "key": "adaptacao_tempo",
+    "title": "Adaptação de tempo",
+    "fields": [
+      "Outros 1"
+    ],
+    "options": [
+      "Pausas durante a atividade (dentro da sala de aula)",
+      "Pausas durante a atividade (sair da sala de aula)",
+      "Sair da sala durante a atividade",
+      "Mais tempo para realizar a atividade",
+      "Mais tempo para avaliações"
+    ]
+  },
+  {
+    "key": "seguranca_gatilhos",
+    "title": "Gatilhos",
+    "fields": [
+      "Especificar opção / outros 1",
+      "Especificar opção / outros 2",
+      "Especificar opção / outros 3"
+    ],
+    "options": [
+      "Transições sem aviso prévio",
+      "Aumento repentino de demandas",
+      "Mudança inesperada de atividade",
+      "Ambientes com ruído elevado",
+      "Ambientes muito movimentados",
+      "Excesso de estímulos visuais",
+      "Retirada de itens preferidos",
+      "Interrupção de atividade de interesse",
+      "Espera prolongada",
+      "Outros:",
+      "Outros:",
+      "Outros:"
+    ]
+  },
+  {
+    "key": "seguranca_sinais",
+    "title": "Sinais iniciais",
+    "fields": [
+      "Especificar opção / outros 1",
+      "Especificar opção / outros 2",
+      "Especificar opção / outros 3"
+    ],
+    "options": [
+      "Levantar-se repetidamente",
+      "Andar pela sala",
+      "Dificuldade em iniciar a atividade",
+      "Balançar mãos",
+      "Balançar pernas",
+      "Repetir sons",
+      "Repetir palavras",
+      "Chorar em baixa intensidade",
+      "Empurrar materiais",
+      "Recusar a atividade",
+      "Evitar contato com o material",
+      "Aumentar agitação corporal",
+      "Outros:",
+      "Outros:",
+      "Outros:"
+    ]
+  },
+  {
+    "key": "seguranca_comportamento",
+    "title": "Forma mais severa",
+    "fields": [
+      "Especificar opção / outros 1",
+      "Especificar opção / outros 2",
+      "Especificar opção / outros 3"
+    ],
+    "options": [
+      "Chorar intensamente (>1 minuto)",
+      "Gritar de forma contínua",
+      "Tentar sair do ambiente",
+      "Empurrar colegas",
+      "Empurrar adultos",
+      "Arremessar objetos",
+      "Bater em objetos",
+      "Tentar agredir colegas",
+      "Tentar agredir adultos",
+      "Outros:",
+      "Outros:",
+      "Outros:"
+    ]
+  },
+  {
+    "key": "seguranca_acalmar",
+    "title": "Como acalmar",
+    "fields": [
+      "Especificar opção / outros 1",
+      "Especificar opção / outros 2",
+      "Especificar opção / outros 3"
+    ],
+    "options": [
+      "Entregar imediatamente o que o estudante quer",
+      "Abraçar",
+      "Cantar",
+      "Diminuir estímulos visuais",
+      "Diminuir estímulos sonoros",
+      "Orientar verbalmente a pausa",
+      "Conduzir ao canto de calma",
+      "Oferecer espaço para acalmar",
+      "Permanecer próximo",
+      "Oferecer recurso de comunicação",
+      "Oferecer opção de pausa",
+      "Oferecer ajuda",
+      "Outros:",
+      "Outros:",
+      "Outros:"
+    ]
+  },
+  {
+    "key": "seguranca_prevenir",
+    "title": "Como prevenir",
+    "fields": [
+      "Especificar opção / outros 1",
+      "Especificar opção / outros 2",
+      "Especificar opção / outros 3"
+    ],
+    "options": [
+      "Entregar o que o estudante quer",
+      "Avisar antes das transições",
+      "Antecipar mudanças",
+      "Dividir atividades complexas",
+      "Reduzir demandas",
+      "Oferecer escolhas",
+      "Oferecer pausas entre atividades",
+      "Oferecer pausas para sair da sala",
+      "Alternar atividades preferidas e atividades novas",
+      "Apresentar rotina visual",
+      "Reforçar sinais iniciais",
+      "Usar timer",
+      "Outros:",
+      "Outros:",
+      "Outros:"
+    ]
+  },
+  {
+    "key": "seguranca_substituta",
+    "title": "Habilidade substituta",
+    "fields": [
+      "Especificar opção / outros 1",
+      "Especificar opção / outros 2",
+      "Especificar opção / outros 3"
+    ],
+    "options": [
+      "Apontar para pedir pausa",
+      "Entregar cartão para pedir pausa",
+      "Pedir ajuda vocal/com cartão",
+      "Aceitar ajuda",
+      "Pedir mudança de atividade",
+      "Aceitar mudança de atividade",
+      "Comunicar desconforto",
+      "Comunicar necessidade de pausa",
+      "Brincar junto com colegas",
+      "Outros:",
+      "Outros:",
+      "Outros:"
+    ]
+  },
+  {
+    "key": "seguranca_responsaveis",
+    "title": "Responsáveis pelo plano de segurança",
+    "fields": [
+      "Responsável direto",
+      "Responsável de apoio",
+      "Quem acionar",
+      "Como acionar"
+    ],
+    "options": []
+  },
+  {
+    "key": "revisao",
+    "title": "Datas para revisão do PEI",
+    "fields": [
+      "Revisão 1",
+      "Revisão 2",
+      "Revisão 3",
+      "Revisão 4"
+    ],
+    "options": []
+  }
+]

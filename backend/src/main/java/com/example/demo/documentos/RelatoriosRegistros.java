@@ -27,7 +27,7 @@ public class RelatoriosRegistros {
     private static final String CONTEXT = "relatorios_registros.resultado";
     private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
     private static final int MAX_RECORDS = 1000;
-    private static final int AI_SAMPLE = 20;
+    private static final int AI_SAMPLE = 48;
     private final JdbcClient jdbc;
     private final AcessoCriancaService acesso;
     private final DataEncryption encryption;
