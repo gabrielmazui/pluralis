@@ -7,6 +7,9 @@
         <h2 class="text-3xl sm:text-4xl font-black mt-3 tracking-tight">Glossário de {{ criancaNome() }}</h2>
       </div>
       @if (auth.isProfissional()) {
+        <button type="button" class="btn btn-outline btn-primary rounded-2xl" (click)="openImport()">
+          Adicionar do meu glossário
+        </button>
         <button class="btn btn-primary rounded-2xl shadow-lg shadow-primary/20 hover:-translate-y-0.5 transition-transform" (click)="openNewTerm()">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 3a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H4a1 1 0 1 1 0-2h5V4a1 1 0 0 1 1-1Z"/></svg>
           Novo termo
@@ -22,11 +25,23 @@
           <button type="button" class="btn btn-ghost btn-xs btn-circle" (click)="search.set('')" aria-label="Limpar busca">✕</button>
         }
       </label>
+      <select class="select select-bordered rounded-2xl h-12" aria-label="Filtrar termos por autor"
+        [ngModel]="author()" (ngModelChange)="author.set($event)">
+        <option value="">Todos os autores</option>
+        @for (option of authorOptions(); track option[0]) {
+          <option [value]="option[0]">{{ option[1] }}</option>
+        }
+      </select>
     </div>
   </header>
 
   @if (loading()) {
     <app-loading-spinner />
+  } @else if (loadError()) {
+    <div class="calm-surface rounded-3xl p-6">
+      <p role="alert">Não foi possível carregar o glossário.</p>
+      <button class="btn btn-outline btn-sm mt-2" type="button" (click)="loadTerms()">Tentar novamente</button>
+    </div>
   } @else if (termos().length === 0) {
     <app-empty-state titulo="Glossário vazio" descricao="Nenhum termo cadastrado ainda."
       [ctaLabel]="auth.isProfissional() ? 'Adicionar termo' : ''" (cta)="openNewTerm()" />
@@ -34,8 +49,8 @@
     <div class="calm-surface rounded-3xl p-10 text-center">
       <div class="h-14 w-14 rounded-2xl bg-primary/10 text-primary grid place-items-center mx-auto text-2xl">⌕</div>
       <p class="font-extrabold mt-4">Nenhum termo encontrado</p>
-      <p class="text-sm text-base-content/50 mt-1">Tente buscar por outra palavra.</p>
-      <button class="btn btn-ghost btn-sm mt-3" (click)="search.set('')">Limpar busca</button>
+      <p class="text-sm text-base-content/50 mt-1">Tente outra palavra ou selecione outro autor.</p>
+      <button class="btn btn-ghost btn-sm mt-3" (click)="search.set(''); author.set('')">Limpar filtros</button>
     </div>
   } @else {
     @if (especificos().length > 0) {
@@ -51,7 +66,7 @@
               <span class="min-w-0 flex-1">
                 <span class="flex items-start justify-between gap-3"><strong class="text-lg group-hover:text-primary transition-colors">{{ t.termo }}</strong><span class="glossary-arrow">→</span></span>
                 <span class="block text-sm leading-relaxed text-base-content/58 mt-1 line-clamp-2">{{ t.definicao }}</span>
-                <span class="block text-[11px] text-base-content/38 mt-3">Atualizado {{ t.atualizadoEm | relativeTime }}</span>
+                <span class="block text-xs text-base-content/55 mt-3">{{ t.criadoPorNome }} · Atualizado {{ t.atualizadoEm | relativeTime }}</span>
               </span>
             </button>
           }
@@ -99,8 +114,15 @@
             <p>Criado por <strong class="text-base-content/75">{{ term.criadoPorNome }}</strong> · {{ term.criadoEm | relativeTime }}</p>
             @if (term.editadoPorNome) { <p>Editado por <strong class="text-base-content/75">{{ term.editadoPorNome }}</strong> · {{ term.atualizadoEm | relativeTime }}</p> }
           </div>
-          @if (auth.isProfissional() && !term.global) {
-            <div class="flex justify-end gap-2 mt-6"><button class="btn btn-ghost btn-sm text-error rounded-xl" (click)="delete(term)">Excluir</button><button class="btn btn-primary btn-sm rounded-xl" (click)="edit(term)">Editar termo</button></div>
+          @if (!term.global && (canDelete(term) || auth.isProfissional())) {
+            <div class="flex justify-end gap-2 mt-6">
+              @if (canDelete(term)) {
+                <button class="btn btn-ghost btn-sm text-error rounded-xl" (click)="delete(term)">Excluir</button>
+              }
+              @if (auth.isProfissional()) {
+                <button class="btn btn-primary btn-sm rounded-xl" (click)="edit(term)">Editar termo</button>
+              }
+            </div>
           }
         </div>
       </article>
@@ -110,5 +132,49 @@
 
   @if (showModal() || editingTerm()) {
     <app-new-termo [criancaId]="criancaId()" [existing]="editingTerm()" (created)="onSaved($event)" (close)="showModal.set(false); editingTerm.set(null)" />
+  }
+
+  @if (showImport()) {
+    <div class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="glossario-import-title">
+      <div class="modal-box max-w-xl">
+        <h2 id="glossario-import-title" class="font-extrabold text-xl">Adicionar do meu glossário</h2>
+        <p class="text-sm mt-2">Selecione os termos para copiar para o glossário de {{ criancaNome() }}. Termos com o mesmo nome serão mantidos.</p>
+        @if (importLoading()) {
+          <p class="mt-4" role="status">Carregando seu glossário…</p>
+        } @else if (importError()) {
+          <p class="mt-4" role="alert">Não foi possível carregar seus termos.</p>
+          <button type="button" class="btn btn-outline btn-sm mt-2" (click)="openImport()">Tentar novamente</button>
+        } @else if (!personal().length) {
+          <p class="mt-4">Você ainda não cadastrou termos.</p>
+          <a routerLink="/perfil/glossario" class="link link-primary">Abrir Meu glossário</a>
+        } @else {
+          <div class="flex flex-wrap gap-2 mt-4">
+            <button class="btn btn-ghost btn-sm" type="button" [disabled]="importing()" (click)="selectAll()">
+              {{ personal().length > importLimit ? 'Selecionar os primeiros ' + importLimit : 'Selecionar todos' }}
+            </button>
+            <button class="btn btn-ghost btn-sm" type="button" [disabled]="importing() || !selectedIds().size"
+              (click)="clearSelection()">Limpar seleção</button>
+          </div>
+          <ul class="max-h-64 overflow-y-auto divide-y divide-base-200">
+            @for (item of personal(); track item.id) {
+              <li>
+                <label class="flex items-start gap-3 p-3">
+                  <input #choice type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-1"
+                    [checked]="selectedIds().has(item.id)"
+                    [disabled]="importing() || (!selectedIds().has(item.id) && selectedIds().size >= importLimit)"
+                    (change)="toggleImport(item.id, choice.checked)" />
+                  <span class="min-w-0 break-words"><strong>{{ item.termo }}</strong><span class="block text-sm">{{ item.definicao }}</span></span>
+                </label>
+              </li>
+            }
+          </ul>
+        }
+        <div class="modal-action">
+          <button type="button" class="btn btn-ghost" [disabled]="importing()" (click)="showImport.set(false)">Fechar</button>
+          <button type="button" class="btn btn-primary" [disabled]="importLoading() || importing() || !selectedIds().size"
+            (click)="importSelected()">Copiar {{ selectedIds().size }} {{ selectedIds().size === 1 ? 'termo' : 'termos' }}</button>
+        </div>
+      </div>
+    </div>
   }
 </div>

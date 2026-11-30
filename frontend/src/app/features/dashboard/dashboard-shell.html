@@ -79,6 +79,9 @@
             <span class="text-xs font-normal opacity-60">{{ auth.currentUser()?.especialidade || (auth.isProfissional() ? 'Profissional' : 'Responsável') }}</span>
           </li>
           <li><a routerLink="/perfil">Meu perfil</a></li>
+          @if (auth.isProfissional()) {
+            <li><a routerLink="/perfil/glossario">Meu glossário</a></li>
+          }
           <li><button (click)="logout()">Sair</button></li>
         </ul>
       </div>

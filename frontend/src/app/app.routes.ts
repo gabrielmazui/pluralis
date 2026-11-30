@@ -50,6 +50,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/perfil/perfil').then(m => m.PerfilComponent),
       },
       {
+        path: 'perfil/glossario',
+        canActivate: [() => inject(AuthService).isProfissional() || inject(Router).createUrlTree(['/perfil'])],
+        loadComponent: () => import('./features/perfil/glossario-pessoal/glossario-pessoal').then(m => m.GlossarioPessoalComponent),
+      },
+      {
         path: 'home',
         children: [
           { path: '', loadComponent: () => import('./features/dashboard/home/home').then(m => m.HomeComponent) },

@@ -2,7 +2,8 @@ import { Component, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, filter } from 'rxjs';
-import { Termo } from '../../../shared/models/glossario.models';
+import { Termo, TermoPessoal } from '../../../shared/models/glossario.models';
+import { canModerateContent } from '../../../shared/models/crianca.models';
 import { GlossarioService } from '../../../shared/services/glossario.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CriancaStateService } from '../crianca-state.service';
@@ -11,9 +12,10 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner';
 import { RelativeTimePipe } from '../../../shared/components/relative-time.pipe';
 import { ToastService } from '../../../shared/services/toast.service';
+import { RouterLink } from '@angular/router';
 
 @Component({
-  imports: [FormsModule, NewTermoComponent, EmptyStateComponent, LoadingSpinnerComponent, RelativeTimePipe],
+  imports: [FormsModule, RouterLink, NewTermoComponent, EmptyStateComponent, LoadingSpinnerComponent, RelativeTimePipe],
   templateUrl: './glossario.html',
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
@@ -29,15 +31,29 @@ export class GlossarioComponent {
 
   termos = signal<Termo[]>([]);
   loading = signal(true);
+  loadError = signal(false);
   showModal = signal(false);
   search = signal('');
+  author = signal('');
   selectedTerm = signal<Termo | null>(null);
   editingTerm = signal<Termo | null>(null);
   recentlySavedId = signal<string | null>(null);
 
-  visibleTerms = computed(() => this.termos().filter(t => {
-    return this.matchesSearch(t);
-  }));
+  authorOptions = computed(() => {
+    const names = new Map<string, string>();
+    for (const term of this.termos()) names.set(this.authorKey(term), term.criadoPorNome);
+    return [...names].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  });
+  visibleTerms = computed(() => this.termos().filter(t =>
+    (!this.author() || this.authorKey(t) === this.author()) && this.matchesSearch(t)));
+
+  showImport = signal(false);
+  importLoading = signal(false);
+  importError = signal(false);
+  importing = signal(false);
+  personal = signal<TermoPessoal[]>([]);
+  selectedIds = signal(new Set<string>());
+  readonly importLimit = 500;
 
   global = computed(() =>
     this.visibleTerms().filter(t => t.global)
@@ -53,11 +69,83 @@ export class GlossarioComponent {
       takeUntilDestroyed(),
     ).subscribe(id => {
       this.termos.set([]);
-      this.loading.set(true);
-      this.glossarioService.list(id).subscribe({
-        next: list => { this.termos.set(list); this.loading.set(false); },
-        error: () => this.loading.set(false),
-      });
+      this.selectedTerm.set(null);
+      this.editingTerm.set(null);
+      this.showModal.set(false);
+      this.showImport.set(false);
+      this.author.set('');
+      this.loadTerms(id);
+    });
+  }
+
+  loadTerms(id = this.criancaId()) {
+    if (!id) return;
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.glossarioService.list(id).subscribe({
+      next: list => {
+        if (id !== this.criancaId()) return;
+        this.termos.set(list);
+        this.loading.set(false);
+      },
+      error: () => {
+        if (id !== this.criancaId()) return;
+        this.loadError.set(true);
+        this.loading.set(false);
+      },
+    });
+  }
+
+  openImport() {
+    this.showImport.set(true);
+    this.importLoading.set(true);
+    this.importError.set(false);
+    this.selectedIds.set(new Set());
+    this.glossarioService.listPersonal().subscribe({
+      next: items => { this.personal.set(items); this.importLoading.set(false); },
+      error: () => { this.importError.set(true); this.importLoading.set(false); },
+    });
+  }
+
+  toggleImport(id: string, checked: boolean) {
+    this.selectedIds.update(ids => {
+      const next = new Set(ids);
+      if (checked && next.size < this.importLimit) next.add(id);
+      if (!checked) next.delete(id);
+      return next;
+    });
+  }
+
+  selectAll() {
+    this.selectedIds.set(new Set(this.personal().slice(0, this.importLimit).map(item => item.id)));
+  }
+
+  clearSelection() {
+    this.selectedIds.set(new Set());
+  }
+
+  importSelected() {
+    const id = this.criancaId();
+    const selection = [...this.selectedIds()];
+    if (!id || !selection.length || this.importing()) return;
+    this.importing.set(true);
+    this.glossarioService.importPersonal(id, selection).subscribe({
+      next: ({ adicionados, ignorados }) => {
+        this.importing.set(false);
+        if (id !== this.criancaId()) return;
+        this.showImport.set(false);
+        this.search.set('');
+        this.author.set('');
+        this.loadTerms(id);
+        if (adicionados > 0) {
+          this.toast.success(`${adicionados} ${adicionados === 1 ? 'termo copiado' : 'termos copiados'}.`);
+        }
+        if (ignorados > 0) this.toast.show('Os termos que já existiam foram mantidos.');
+      },
+      error: err => {
+        this.importing.set(false);
+        this.toast.error(err.error?.message ?? 'Não foi possível copiar os termos.');
+      },
     });
   }
 
@@ -69,6 +157,7 @@ export class GlossarioComponent {
     this.editingTerm.set(null);
     this.selectedTerm.set(null);
     this.search.set('');
+    this.author.set('');
     this.recentlySavedId.set(t.id);
     this.toast.success(wasEditing ? 'Alterações salvas.' : 'Termo adicionado ao glossário.');
     window.setTimeout(() => {
@@ -87,16 +176,27 @@ export class GlossarioComponent {
     this.editingTerm.set(term);
   }
 
+  canDelete(term: Termo) {
+    return this.auth.isProfissional() && !term.global
+      && canModerateContent(this.crianca(), term.criadoPorId, this.auth.currentUser()?.id);
+  }
+
   delete(term: Termo) {
+    if (!this.canDelete(term)) return;
     if (!window.confirm(`Excluir o termo “${term.termo}”?`)) return;
     this.glossarioService.delete(this.criancaId(), term.id).subscribe({
       next: () => {
         this.termos.update(items => items.filter(item => item.id !== term.id));
+        if (!this.authorOptions().some(([key]) => key === this.author())) this.author.set('');
         this.selectedTerm.set(null);
         this.toast.success('Termo excluído.');
       },
       error: (err) => this.toast.error(err.error?.message ?? 'Não foi possível excluir o termo.'),
     });
+  }
+
+  private authorKey(term: Termo) {
+    return term.global ? 'geral' : (term.criadoPorId ?? 'removido');
   }
 
   private matchesSearch(term: Termo) {

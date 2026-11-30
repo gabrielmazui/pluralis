@@ -4,10 +4,12 @@ import com.example.demo.crianca.AcessoCriancaService;
 import com.example.demo.shared.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -38,7 +41,8 @@ public class GlossarioController {
         acesso.requireMember(childId, CurrentUser.id(auth));
         return jdbc.sql("""
                 SELECT t.id, t.termo, t.definicao, (t.crianca_id IS NULL) AS global,
-                       COALESCE(u.nome, 'Equipe Pluralis') AS criado_por_nome,
+                       t.criado_por_id,
+                       COALESCE(u.nome, CASE WHEN t.crianca_id IS NULL THEN 'Equipe Pluralis' ELSE 'Usuário removido' END) AS criado_por_nome,
                        editor.nome AS editado_por_nome,
                        t.criado_em, t.atualizado_em
                 FROM termos_glossario t
@@ -65,15 +69,31 @@ public class GlossarioController {
                 """)
             .param("id", id).param("childId", childId).param("termo", request.termo().trim())
             .param("definicao", request.definicao().trim()).param("userId", userId).update();
-        return jdbc.sql("""
-                SELECT t.id, t.termo, t.definicao, false AS global,
-                       u.nome AS criado_por_nome, NULL::varchar AS editado_por_nome,
-                       t.criado_em, t.atualizado_em
-                FROM termos_glossario t
-                JOIN usuarios u ON u.id = t.criado_por_id
-                WHERE t.id = :id
-                """)
-            .param("id", id).query(TermoResponse.class).single();
+        return find(id);
+    }
+
+    @PostMapping("/importar")
+    @Transactional
+    public ImportResponse importPersonal(@PathVariable UUID childId, @Valid @RequestBody ImportRequest request,
+                                         Authentication auth) {
+        UUID user = CurrentUser.id(auth);
+        acesso.requireProfessional(childId, user);
+        List<UUID> ids = request.termoIds().stream().distinct().toList();
+        int owned = jdbc.sql("""
+                SELECT id FROM termos_glossario_pessoal WHERE usuario_id = :user AND id IN (:ids) FOR SHARE
+                """).param("user", user).param("ids", ids).query(UUID.class).list().size();
+        if (owned != ids.size()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Um dos termos não está no seu glossário pessoal");
+        }
+        int added = jdbc.sql("""
+                INSERT INTO termos_glossario (crianca_id, termo, definicao, criado_por_id)
+                SELECT :child, termo, definicao, :user FROM termos_glossario_pessoal
+                WHERE usuario_id = :user AND id IN (:ids)
+                ORDER BY lower(termo), id
+                ON CONFLICT (crianca_id, lower(termo)) WHERE crianca_id IS NOT NULL AND excluido_em IS NULL
+                DO NOTHING
+                """).param("child", childId).param("user", user).param("ids", ids).update();
+        return new ImportResponse(added, ids.size() - added);
     }
 
     @PutMapping("/{termId}")
@@ -101,22 +121,25 @@ public class GlossarioController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID childId, @PathVariable UUID termId,
                        Authentication auth) {
-        acesso.requireProfessional(childId, CurrentUser.id(auth));
+        UUID user = CurrentUser.id(auth);
+        var member = acesso.requireProfessional(childId, user);
         int updated = jdbc.sql("""
                 UPDATE termos_glossario SET excluido_em = CURRENT_TIMESTAMP
                 WHERE id = :termId AND crianca_id = :childId AND excluido_em IS NULL
+                  AND (criado_por_id = :user OR :moderator)
                 """)
-            .param("termId", termId).param("childId", childId).update();
+            .param("termId", termId).param("childId", childId).param("user", user)
+            .param("moderator", member.podeModerar()).update();
         if (updated == 0) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                HttpStatus.NOT_FOUND, "Termo não encontrado ou protegido");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Só o autor profissional ou um profissional que administre ou coordene a equipe pode excluir um termo específico");
         }
     }
 
     private TermoResponse find(UUID id) {
         return jdbc.sql("""
                 SELECT t.id, t.termo, t.definicao, false AS global,
-                       COALESCE(criador.nome, 'Usuário removido') AS criado_por_nome,
+                       t.criado_por_id, COALESCE(criador.nome, 'Usuário removido') AS criado_por_nome,
                        editor.nome AS editado_por_nome, t.criado_em, t.atualizado_em
                 FROM termos_glossario t
                 LEFT JOIN usuarios criador ON criador.id = t.criado_por_id
@@ -127,8 +150,10 @@ public class GlossarioController {
 
     public record TermoRequest(@NotBlank @Size(max = 120) String termo,
                                @NotBlank @Size(max = 5000) String definicao) {}
+    public record ImportRequest(@NotNull @Size(min = 1, max = 500) List<@NotNull UUID> termoIds) {}
+    public record ImportResponse(int adicionados, int ignorados) {}
     public record TermoResponse(UUID id, String termo, String definicao,
-                                boolean global, String criadoPorNome,
+                                boolean global, UUID criadoPorId, String criadoPorNome,
                                 String editadoPorNome,
                                 OffsetDateTime criadoEm, OffsetDateTime atualizadoEm) {}
 }

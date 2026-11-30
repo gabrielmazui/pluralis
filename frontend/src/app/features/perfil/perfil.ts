@@ -1,5 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { PerfilService, PerfilUsuario } from '../../shared/services/perfil.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { UploadService } from '../../shared/services/upload.service';
@@ -10,7 +11,7 @@ import { ESPECIALIDADES_PROFISSIONAIS } from '../../shared/models/auth.models';
 import { EmailCodeComponent } from '../auth/email-code/email-code';
 
 @Component({
-  imports: [FormsModule, AvatarComponent, LoadingSpinnerComponent, EmailCodeComponent],
+  imports: [FormsModule, RouterLink, AvatarComponent, LoadingSpinnerComponent, EmailCodeComponent],
   templateUrl: './perfil.html',
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
