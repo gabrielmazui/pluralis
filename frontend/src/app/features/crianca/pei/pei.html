@@ -1,7 +1,10 @@
 <main class="pei-page">
+  @if (child(); as current) {
+    <a class="btn btn-sm btn-ghost self-start" [routerLink]="['/crianca', current.id, 'documentos']">← Voltar a Documentos</a>
+  }
   <header class="pei-header">
     <div><span class="eyebrow">PLANO EDUCACIONAL INDIVIDUALIZADO</span><h1>PEI de {{ child()?.nome }}</h1>
-      <p>Escreva aos poucos. Tudo fica reunido no mesmo documento.</p></div>
+      <p>Seu rascunho pessoal. O PDF inclui apenas os tópicos preenchidos e marcados para inclusão.</p></div>
     <div class="actions">
       <button class="btn btn-ghost" [disabled]="!loaded() || busy()" (click)="download()">Baixar PDF</button>
       <button class="btn btn-primary" [disabled]="!loaded() || busy()" (click)="save()">{{ busy() ? 'Aguarde…' : 'Salvar' }}</button>
@@ -23,28 +26,39 @@
             {{ topic.title }} @if (!topic.enabled) { <small>oculto</small> }
           </button>
         }
+        <button [disabled]="busy() || document().topics.length >= 50" (click)="addTopic()">+ Adicionar tópico</button>
       </nav>
       <section class="paper">
+        @if (active(); as topic) {
         <fieldset [disabled]="busy()">
           <div class="section-top">
-            <label class="title-label">Título desta parte<input maxlength="160" [(ngModel)]="active().title" (ngModelChange)="edit()" /></label>
-            <label class="include"><input type="checkbox" [(ngModel)]="active().enabled" (ngModelChange)="edit()" /> Incluir no documento</label>
+            <label class="title-label">Título desta parte<input maxlength="160" [(ngModel)]="topic.title" (ngModelChange)="edit()" /></label>
+            <label class="include"><input type="checkbox" [(ngModel)]="topic.enabled" (ngModelChange)="edit()" /> Incluir no documento</label>
           </div>
-          @if (!active().enabled) { <p class="hint">Esta parte não aparecerá no PDF. Seu texto continua salvo.</p> }
-          @for (field of definition().fields; track field.key) {
+          @if (definition(); as section) {
+          @for (field of section.fields; track field.key) {
             <label class="field">{{ field.label }}
               <textarea [rows]="field.boxes.length > 1 || field.boxes[0].rect[3] - field.boxes[0].rect[1] > 50 ? 5 : 2" maxlength="20000"
-                [ngModel]="active().fields[field.key] || ''" (ngModelChange)="active().fields[field.key] = $event; edit()" placeholder="Escreva aqui…"></textarea>
+                [ngModel]="topic.fields[field.key] || ''" (ngModelChange)="topic.fields[field.key] = $event; edit()" placeholder="Escreva aqui…"></textarea>
             </label>
           }
-          @if (definition().options.length) {
+          @if (section.options.length) {
             <p class="hint">Marque apenas o que faz sentido para este estudante.</p>
-            <div class="options">@for (option of definition().options; track option.id) {
-              <label><input type="checkbox" [checked]="active().selected.includes(option.id)" (change)="toggle(option.id, $any($event.target).checked)" /><span>{{ option.label }}</span></label>
+            <div class="options">@for (option of section.options; track option.id) {
+              <label><input type="checkbox" [checked]="topic.selected.includes(option.id)" (change)="toggle(option.id, $any($event.target).checked)" /><span>{{ option.label }}</span></label>
             }</div>
           }
-          <p class="pdf-note">O PDF mantém o formato do modelo original. Se um texto ultrapassar o espaço disponível, avisaremos antes de baixar.</p>
+          } @else {
+            <label class="field">Conteúdo
+              <textarea rows="8" maxlength="20000" [ngModel]="topic.fields['texto'] || ''"
+                (ngModelChange)="topic.fields['texto'] = $event; edit()"></textarea>
+            </label>
+          }
+          <button class="btn btn-sm btn-ghost text-error" (click)="removeTopic()">Remover tópico</button>
         </fieldset>
+        } @else {
+          <p>Adicione um tópico para começar a escrever.</p>
+        }
       </section>
     </div>
     @if (oldNotes().length) {

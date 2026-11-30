@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal, HostListener } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, filter, firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment.development';
@@ -10,7 +11,7 @@ import { AnotacaoPei } from '../../../shared/models/pei.models';
 import { PEI_CATALOG, emptyTopics, PeiDocument } from './pei-document';
 
 @Component({
-  imports: [FormsModule], templateUrl: './pei.html', styleUrl: './pei.css',
+  imports: [FormsModule, RouterLink], templateUrl: './pei.html', styleUrl: './pei.css',
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
 export class PeiComponent {
@@ -21,8 +22,8 @@ export class PeiComponent {
   catalog = PEI_CATALOG;
   document = signal<PeiDocument>({ version: 0, topics: emptyTopics() });
   activeKey = signal('identificacao');
-  active = computed(() => this.document().topics.find(t => t.key === this.activeKey())!);
-  definition = computed(() => this.catalog.find(t => t.key === this.activeKey())!);
+  active = computed(() => this.document().topics.find(t => t.key === this.activeKey()));
+  definition = computed(() => this.catalog.find(t => t.key === this.activeKey()));
   loading = signal(true);
   loaded = signal(false);
   busy = signal(false);
@@ -48,13 +49,15 @@ export class PeiComponent {
     try {
       const result = await firstValueFrom(this.http.get<PeiDocument>(this.url()));
       if (generation !== this.generation) return;
-      const topics = emptyTopics().map(t => result.topics.find(s => s.key === t.key) ?? t);
-      if (!result.version) {
+      const initial = result.version === 0 && result.topics.length === 0;
+      const topics = initial ? emptyTopics() : result.topics;
+      if (initial) {
         topics[0].fields['nome'] = this.child()?.nome ?? '';
         const birth = this.child()?.dataNascimento;
         if (birth) topics[0].fields['nascimento'] = birth.split('-').reverse().join('/');
       }
       this.document.set({ version: result.version, topics });
+      if (!this.active()) this.activeKey.set(topics[0]?.key ?? '');
       this.loaded.set(true);
       this.snapshot.set(JSON.stringify(topics)); this.status.set('');
       this.legacy.list(this.child()!.id, this.year, this.semester as 1 | 2).subscribe({
@@ -70,8 +73,27 @@ export class PeiComponent {
   }
   toggle(id: string, checked: boolean) {
     const t = this.active();
+    if (!t) return;
     t.selected = checked ? [...t.selected, id] : t.selected.filter(x => x !== id);
     this.edit();
+  }
+  addTopic() {
+    if (this.document().topics.length >= 50) return;
+    const key = 'personal-' + crypto.randomUUID();
+    this.document.update(d => ({
+      ...d, topics: [...d.topics, { key, title: 'Novo tópico', enabled: true, fields: {}, selected: [] }],
+    }));
+    this.activeKey.set(key);
+    this.status.set('');
+  }
+  removeTopic() {
+    const topic = this.active();
+    if (!topic || !confirm('Remover este tópico do seu PEI?')) return;
+    const index = this.document().topics.indexOf(topic);
+    const topics = this.document().topics.filter(t => t.key !== topic.key);
+    this.document.update(d => ({ ...d, topics }));
+    this.activeKey.set((topics[index] ?? topics[index - 1])?.key ?? '');
+    this.status.set('');
   }
   period(year: number, semester: number) {
     if (this.dirty() && !confirm('Há alterações não salvas. Descartá-las e trocar o período?')) return;
@@ -79,6 +101,10 @@ export class PeiComponent {
   }
   async save(): Promise<boolean> {
     if (!this.loaded() || this.busy()) return false;
+    if (this.document().topics.some(topic => !topic.title.trim())) {
+      this.error.set('Dê um título a todos os tópicos antes de salvar.');
+      return false;
+    }
     this.busy.set(true); this.error.set('');
     const payload = structuredClone(this.document());
     try {
@@ -94,14 +120,12 @@ export class PeiComponent {
     if (!this.loaded() || this.busy()) return;
     this.busy.set(true); this.error.set('');
     try {
-      const { generatePeiPdf } = await import('./pei-pdf');
-      const bytes = await generatePeiPdf(this.document());
+      const { generateFlexiblePeiPdf } = await import('./pei-flexible-pdf');
+      const { downloadPdf } = await import('../../../shared/document-pdf');
+      const bytes = await generateFlexiblePeiPdf(this.document(), this.child()?.nome ?? '', this.year, this.semester);
       this.busy.set(false);
       if (this.dirty() && !(await this.save())) return;
-      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
-      const a = window.document.createElement('a');
-      a.href = url; a.download = 'PEI-' + this.year + '-' + this.semester + '.pdf'; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      downloadPdf(bytes, 'PEI-' + this.year + '-' + this.semester + '.pdf');
     } catch (e: any) { this.error.set(e.message ?? 'Não foi possível gerar o PDF.'); }
     finally { this.busy.set(false); }
   }

@@ -208,3 +208,17 @@ O Flutter deve ser executado separadamente com:
 cd app
 fvm flutter run
 ```
+
+## Documentos da criança
+
+Na aba **Documentos**, profissionais da equipe podem baixar os relatórios compartilhados e manter seu próprio rascunho de PEI por ano e semestre. Administradores e coordenadores profissionais podem gerar ou excluir relatórios. É possível escolher de um a seis meses. O relatório inclui textos e transcrições disponíveis no momento da geração.
+
+Os relatórios expiram após 90 dias por padrão. Para ajustar o prazo, configure `REPORT_RETENTION_DAYS` no `.env` e recrie o backend. O PEI compartilhado anterior é usado como ponto de partida quando existe. O próximo salvamento cria o rascunho pessoal do profissional.
+
+O Compose padrão gera os relatórios em ordem cronológica. Para oferecer também uma síntese do período, suba o serviço local de IA junto com os arquivos Compose que você já utiliza.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.report-ai.yml up -d --build
+```
+
+A imagem baixa o Qwen3 4B durante o build. Em máquinas com menos memória, defina `REPORT_AI_MODEL=qwen3:1.7b` no `.env` e reconstrua o serviço. O Ollama roda em uma rede interna do Docker e recebe os trechos do backend localmente. O resumo usa uma amostra de até 20 registros e o PDF apresenta a síntese em texto corrido. O Ollama descarrega o modelo ao concluir cada resumo. Se não for possível gerar a síntese, a lista indica a falha e o formato cronológico pode ser solicitado separadamente.

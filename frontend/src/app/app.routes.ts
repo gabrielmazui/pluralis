@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { ResolveFn, Routes, Router } from '@angular/router';
+import { CanActivateFn, ResolveFn, Routes, Router } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { guestGuard } from './core/auth/guest.guard';
 import { AuthService } from './core/auth/auth.service';
@@ -9,9 +9,9 @@ import { Crianca } from './shared/models/crianca.models';
 const criancaResolver: ResolveFn<Crianca> = route =>
   inject(CriancaService).get(route.params['id']);
 
-const profissionalGuard = () => {
+const profissionalGuard: CanActivateFn = route => {
   if (inject(AuthService).isProfissional()) return true;
-  return inject(Router).createUrlTree(['../feed'], { relativeTo: undefined });
+  return inject(Router).createUrlTree(['/crianca', route.parent?.paramMap.get('id'), 'feed']);
 };
 
 export const routes: Routes = [
@@ -69,7 +69,9 @@ export const routes: Routes = [
           { path: '', redirectTo: 'feed', pathMatch: 'full' },
           { path: 'feed', loadComponent: () => import('./features/crianca/feed/feed').then(m => m.FeedComponent) },
           { path: 'chat', loadComponent: () => import('./features/crianca/chat/chat').then(m => m.ChatComponent) },
-          { path: 'pei', canActivate: [profissionalGuard], canDeactivate: [(component: { canLeave: () => boolean }) => component.canLeave()], loadComponent: () => import('./features/crianca/pei/pei').then(m => m.PeiComponent) },
+          { path: 'pei', redirectTo: 'documentos/pei', pathMatch: 'full' },
+          { path: 'documentos/pei', canActivate: [profissionalGuard], canDeactivate: [(component: { canLeave: () => boolean }) => component.canLeave()], loadComponent: () => import('./features/crianca/pei/pei').then(m => m.PeiComponent) },
+          { path: 'documentos', canActivate: [profissionalGuard], loadComponent: () => import('./features/crianca/documentos/documentos').then(m => m.DocumentosComponent) },
           { path: 'glossario', loadComponent: () => import('./features/crianca/glossario/glossario').then(m => m.GlossarioComponent) },
           { path: 'equipe', loadComponent: () => import('./features/crianca/equipe/equipe').then(m => m.EquipeComponent) },
           { path: 'perfil', loadComponent: () => import('./features/crianca/perfil/crianca-perfil').then(m => m.CriancaPerfilComponent) },

@@ -1,0 +1,20 @@
+services:
+  backend:
+    environment:
+      REPORT_AI_URL: http://report-ai:11434
+      REPORT_AI_MODEL: ${REPORT_AI_MODEL:-qwen3:4b}
+    networks:
+      - report-ai
+
+  report-ai:
+    build:
+      context: ./scripts/report-ai
+      args:
+        REPORT_AI_MODEL: ${REPORT_AI_MODEL:-qwen3:4b}
+    restart: unless-stopped
+    networks:
+      - report-ai
+
+networks:
+  report-ai:
+    internal: true

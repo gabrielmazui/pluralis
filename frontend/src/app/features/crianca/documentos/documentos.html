@@ -1,0 +1,116 @@
+<main class="w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
+  <header class="page-heading calm-surface rounded-[2rem] p-5 sm:p-8">
+    @if (child(); as current) { <p>{{ current.nome }}</p> }
+    <h1>Documentos</h1>
+  </header>
+
+  <div class="documents-layout">
+    <section class="document-panel reports-panel rounded-3xl" aria-labelledby="reports-title">
+      <header class="panel-heading">
+        <span class="document-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 12h8m-8 4h6"/></svg>
+        </span>
+        <div>
+          <h2 id="reports-title">Relatórios de registros</h2>
+          @if (listing(); as data) {
+            <p>Disponíveis à equipe profissional por {{ data.retencaoDias }} dias.</p>
+          }
+        </div>
+      </header>
+
+      @if (error()) {
+        <div role="alert" class="alert alert-error">
+          <span>{{ error() }}</span>
+          <button class="btn btn-sm" (click)="refresh()">Atualizar lista</button>
+        </div>
+      }
+
+      @if (listing(); as data) {
+        @if (data.podeGerar) {
+          <form class="report-form" (ngSubmit)="generate()">
+            <h3>Novo relatório</h3>
+            <div class="form-controls">
+              <label class="period-field" for="report-period">
+                <span>Período</span>
+                <select id="report-period" class="select select-bordered" [(ngModel)]="months" name="months">
+                  @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+                    <option [ngValue]="n">{{ n === 1 ? 'Último mês' : 'Últimos ' + n + ' meses' }}</option>
+                  }
+                </select>
+              </label>
+              @if (data.iaDisponivel) {
+                <fieldset>
+                  <legend>Formato</legend>
+                  <div class="format-options">
+                    <label class="format-option">
+                      <input type="radio" name="format" [value]="false" [(ngModel)]="useAi">
+                      <span><strong>Cronológico</strong><small>Registros e transcrições por data</small></span>
+                    </label>
+                    <label class="format-option">
+                      <input type="radio" name="format" [value]="true" [(ngModel)]="useAi">
+                      <span><strong>Resumo com IA</strong><small>Síntese do período em texto corrido</small></span>
+                    </label>
+                  </div>
+                </fieldset>
+              }
+            </div>
+            <div class="form-footer">
+              <button class="btn btn-primary rounded-2xl" [disabled]="busy() || active()">
+                {{ active() ? 'Gerando relatório…' : data.iaDisponivel && useAi ? 'Gerar resumo' : 'Gerar relatório' }}
+              </button>
+            </div>
+          </form>
+        }
+
+        <div class="history-heading">
+          <h3>Histórico de relatórios</h3>
+          <button type="button" class="btn btn-sm btn-ghost" (click)="refresh()">Atualizar</button>
+        </div>
+        @if (data.relatorios.length) {
+          <ul class="report-list">
+            @for (report of data.relatorios; track report.id) {
+              <li class="report-row">
+                <div class="report-details">
+                  <div class="report-title">
+                    <p>{{ report.inicio | date:'dd/MM/yyyy':'-0300' }} a {{ report.fim | date:'dd/MM/yyyy':'-0300' }}</p>
+                    <span class="report-status" [attr.data-state]="report.estado" role="status">{{ states[report.estado] }}</span>
+                  </div>
+                  <p class="muted">{{ report.criadoPor }}
+                    @if (report.estado === 'pronto') { · Expira em {{ report.expiraEm | date:'dd/MM/yyyy':'-0300' }} }
+                  </p>
+                  @if (report.erro) { <p class="text-error text-sm">{{ report.erro }}</p> }
+                </div>
+                <div class="report-actions">
+                  @if (report.estado === 'pronto') {
+                    <button class="btn btn-sm btn-outline" [disabled]="busy()" (click)="download(report)">Baixar PDF</button>
+                  }
+                  @if (data.podeGerar) {
+                    <button class="btn btn-sm btn-ghost text-error" [disabled]="busy()" (click)="remove(report)">Excluir</button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="reports-empty">
+            <p>Nenhum relatório gerado</p>
+            <small>{{ data.podeGerar ? 'Escolha um período para gerar o primeiro PDF.' : 'Os relatórios da equipe aparecerão aqui.' }}</small>
+          </div>
+        }
+      } @else if (!error()) {
+        <p class="reports-empty muted" role="status">Carregando relatórios…</p>
+      }
+    </section>
+
+    <section class="document-panel pei-panel calm-surface rounded-3xl" aria-labelledby="pei-title">
+      <span class="document-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 19a2 2 0 0 1 2-2h14M6 2h14v20H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm2 5h8m-8 4h6"/></svg>
+      </span>
+      <div>
+        <h2 id="pei-title">Meu PEI</h2>
+        <p>Rascunho pessoal do Plano Educacional Individualizado, salvo por ano e semestre.</p>
+      </div>
+      <a class="btn btn-outline btn-primary rounded-2xl" routerLink="pei">Abrir meu PEI <span aria-hidden="true">→</span></a>
+    </section>
+  </div>
+</main>
