@@ -3,6 +3,31 @@
 } @else if (perfil(); as p) {
 <div class="profile-page w-full max-w-5xl mx-auto px-4 py-8">
   <h1 class="text-2xl font-extrabold mb-6">Meu perfil</h1>
+  <section class="card bg-base-100 border border-base-200 mb-6">
+    <div class="card-body gap-3">
+      <h2 class="font-bold">Segurança</h2>
+      @if (auth.currentUser()?.doisFatores) {
+        <p class="text-sm">Verificação em duas etapas ativa. Enviaremos um código por e-mail a cada login.</p>
+      } @else {
+        <p class="text-sm">
+          @if (mfaChallenge()) {
+            Enviamos um código para {{ p.email }}.
+          } @else if (auth.currentUser()?.emailVerificado) {
+            Ative o código por e-mail para proteger os próximos logins.
+          } @else {
+            Confirme seu e-mail para ativar a verificação em duas etapas.
+          }
+        </p>
+        @if (mfaError()) { <p class="text-error text-sm" role="alert">{{ mfaError() }}</p> }
+        @if (mfaChallenge()) {
+          <app-email-code [busy]="mfaBusy()" (verified)="confirmMfa($event)" />
+        }
+        <button type="button" class="btn btn-outline btn-sm self-start" [disabled]="mfaBusy()" (click)="requestMfa()">
+          {{ mfaChallenge() ? 'Reenviar código' : 'Ativar verificação em duas etapas' }}
+        </button>
+      }
+    </div>
+  </section>
   <div class="profile-layout">
 
   <!-- Avatar + identidade -->

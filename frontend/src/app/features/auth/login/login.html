@@ -16,6 +16,12 @@
         </div>
       }
 
+      @if (desafio()) {
+        <p class="text-sm">Enviamos um código para {{ email() }}. Ele vale por 10 minutos.</p>
+        <app-email-code [busy]="loading()" (verified)="verify($event)" />
+        <button type="button" class="btn btn-ghost" [disabled]="loading()"
+          (click)="desafio.set(null); error.set(''); submitted.set(false)">Voltar ao login</button>
+      } @else {
       <form (ngSubmit)="submit()" class="flex flex-col gap-4">
         <label class="form-control">
           <div class="label"><span class="label-text font-semibold">E-mail</span></div>
@@ -58,6 +64,7 @@
             [ngModel]="lembrarDeMim()" (ngModelChange)="lembrarDeMim.set($event)" />
           Lembrar de mim por 30 dias
         </label>
+        <a routerLink="/esqueci-minha-senha" class="link link-primary text-sm">Esqueci minha senha</a>
 
         <button
           type="submit"
@@ -70,6 +77,7 @@
           Entrar
         </button>
       </form>
+      }
 
       <p class="text-center text-sm text-base-content/60">
         Não tem conta?

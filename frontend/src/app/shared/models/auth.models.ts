@@ -6,11 +6,14 @@ export interface Usuario {
   especialidade: string | null;
   registroProfissional: string | null;
   fotoUrl: string | null;
+  doisFatores: boolean;
+  emailVerificado: boolean;
 }
 
 export interface AuthResponse {
   expiresIn: number;
-  usuario: Usuario;
+  usuario: Usuario | null;
+  desafioId: string | null;
 }
 
 export interface RegisterRequest {
@@ -18,6 +21,7 @@ export interface RegisterRequest {
   email: string;
   senha: string;
   confirmarSenha: string;
+  doisFatores?: boolean;
   tipoUsuario: 'profissional' | 'responsavel';
   especialidade?: string;
   registroProfissional?: string;

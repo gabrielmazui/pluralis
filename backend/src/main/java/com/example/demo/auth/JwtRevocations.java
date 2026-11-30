@@ -25,6 +25,13 @@ public class JwtRevocations {
             .param("hash", hash(token)).query(Boolean.class).single();
     }
 
+    public boolean stale(JwtService.Identity identity) {
+        return !jdbc.sql("""
+            SELECT EXISTS(SELECT 1 FROM usuarios
+                WHERE id = :id AND versao_sessao = :version AND ativo AND excluido_em IS NULL)
+            """).param("id", identity.userId()).param("version", identity.version()).query(Boolean.class).single();
+    }
+
     @Transactional
     public void revoke(String token) {
         jdbc.sql("DELETE FROM tokens_revogados WHERE expira_em <= now()").update();

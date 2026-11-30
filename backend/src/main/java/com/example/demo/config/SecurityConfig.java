@@ -79,7 +79,9 @@ public class SecurityConfig {
                     "/api/health", "/api/health/liveness", "/api/health/readiness", "/api/auth/csrf").permitAll()
                 .requestMatchers("/api/auth/login", "/api/auth/register", "/error").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,
-                    "/api/auth/refresh", "/api/auth/logout").permitAll()
+                    "/api/auth/refresh", "/api/auth/logout", "/api/auth/mfa/verify",
+                    "/api/auth/password-reset/request", "/api/auth/password-reset/verify",
+                    "/api/auth/password-reset/confirm").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((req, res, e) ->

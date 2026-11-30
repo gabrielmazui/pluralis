@@ -16,6 +16,11 @@ const profissionalGuard = () => {
 
 export const routes: Routes = [
   {
+    path: 'esqueci-minha-senha',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/password-reset/password-reset').then(m => m.PasswordResetComponent),
+  },
+  {
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login/login').then(m => m.LoginComponent),

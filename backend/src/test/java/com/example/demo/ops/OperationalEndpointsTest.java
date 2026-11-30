@@ -4,6 +4,7 @@ import com.example.demo.auth.JwtAuthenticationFilter;
 import com.example.demo.auth.JwtRevocations;
 import com.example.demo.auth.JwtService;
 import com.example.demo.auth.LogoutController;
+import com.example.demo.auth.RememberedSessions;
 import com.example.demo.auth.SessionCookie;
 import com.example.demo.auth.UsuarioDetailsService;
 import com.example.demo.config.SecurityConfig;
@@ -130,6 +131,7 @@ class OperationalEndpointsTest {
         ApiErrorController.class, LogoutController.class, SessionCookie.class})
     static class App {
         @Bean UsuarioDetailsService users() { return mock(UsuarioDetailsService.class); }
+        @Bean RememberedSessions rememberedSessions() { return mock(RememberedSessions.class); }
         @Bean JwtRevocations revocations() {
             JwtRevocations revocations = mock(JwtRevocations.class);
             Set<String> revoked = ConcurrentHashMap.newKeySet();

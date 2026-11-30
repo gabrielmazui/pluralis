@@ -17,6 +17,11 @@
         </div>
       }
 
+      @if (desafio()) {
+        <p class="text-sm">Confirme o código enviado para {{ email() }} para entrar e ativar a verificação em duas etapas.</p>
+        <app-email-code [busy]="loading()" (verified)="verify($event)" />
+        <a routerLink="/login" class="link link-primary text-sm">Voltar ao login para pedir outro código</a>
+      } @else {
       <!-- Tipo de usuário -->
       <div class="flex flex-col gap-2">
         <p class="text-sm font-semibold">Quem é você?</p>
@@ -127,6 +132,12 @@
           </div>
         }
 
+        <label class="flex items-start gap-2 text-sm">
+          <input type="checkbox" class="checkbox checkbox-primary checkbox-sm" name="doisFatores"
+            [ngModel]="doisFatores()" (ngModelChange)="doisFatores.set($event)" />
+          <span>Ativar verificação em duas etapas por e-mail</span>
+        </label>
+
         <button type="button" class="btn btn-primary w-full mt-1" [disabled]="loading()" (click)="submit()">
           @if (loading()) {
             <span class="loading loading-spinner loading-sm"></span>
@@ -140,6 +151,7 @@
         Já tem conta?
         <a routerLink="/login" class="link link-primary font-semibold">Entrar</a>
       </p>
+      }
 
     </div>
   </div>

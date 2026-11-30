@@ -30,10 +30,15 @@ public class JwtService {
     }
 
     public String create(UUID userId, long expiresInSeconds) {
+        return create(userId, expiresInSeconds, 0);
+    }
+
+    public String create(UUID userId, long expiresInSeconds, long sessionVersion) {
         var now = Instant.now();
         return Jwts.builder()
             .id(UUID.randomUUID().toString())
             .subject(userId.toString())
+            .claim("sv", sessionVersion)
             .issuedAt(Date.from(now))
             .expiration(Date.from(now.plusSeconds(expiresInSeconds)))
             .signWith(key)
@@ -41,10 +46,16 @@ public class JwtService {
     }
 
     public UUID subject(String token) {
-        String subject = Jwts.parser().verifyWith(key).build()
-            .parseSignedClaims(token).getPayload().getSubject();
-        return UUID.fromString(subject);
+        return identity(token).userId();
     }
+
+    public Identity identity(String token) {
+        var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        Long version = claims.get("sv", Long.class);
+        return new Identity(UUID.fromString(claims.getSubject()), version == null ? 0 : version);
+    }
+
+    public record Identity(UUID userId, long version) {}
 
     public long expiresInSeconds() {
         return expiration.toSeconds();

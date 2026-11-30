@@ -47,12 +47,49 @@ export class AuthService {
     );
   }
 
+  verifyLogin(desafioId: string, codigo: string) {
+    return this.authPost<AuthResponse>('mfa/verify', { desafioId, codigo }).pipe(
+      tap(res => this.currentUser.set(res.usuario)),
+    );
+  }
+
+  requestMfa() {
+    return this.authPost<{ desafioId: string }>('mfa/enable/request', null);
+  }
+
+  enableMfa(desafioId: string, codigo: string) {
+    return this.authPost<Usuario>('mfa/enable/confirm', { desafioId, codigo }).pipe(
+      tap(usuario => this.currentUser.set(usuario)),
+    );
+  }
+
+  requestPasswordReset(email: string) {
+    return this.authPost<void>('password-reset/request', { email });
+  }
+
+  verifyPasswordReset(email: string, codigo: string) {
+    return this.authPost<void>('password-reset/verify', { email, codigo });
+  }
+
+  confirmPasswordReset(senhaNova: string, confirmarSenha: string) {
+    return this.authPost<void>('password-reset/confirm', { senhaNova, confirmarSenha });
+  }
+
+  private authPost<T>(path: string, body: unknown) {
+    return this.prepareCsrf().pipe(
+      switchMap(() => this.http.post<T>(`${environment.apiUrl}/auth/${path}`, body)),
+    );
+  }
+
   renewSession(): Observable<Usuario> {
     if (!this.refreshing) {
       this.refreshing = this.prepareCsrf().pipe(
         switchMap(() => this.http.post<AuthResponse>(`${environment.apiUrl}/auth/refresh`, null)),
         timeout(5000),
-        map(res => res.usuario),
+        map(res => {
+          if (!res.usuario) throw new Error('A renovação não devolveu uma sessão');
+          return res.usuario;
+        }),
         tap(usuario => this.currentUser.set(usuario)),
         finalize(() => { this.refreshing = undefined; }),
         shareReplay({ bufferSize: 1, refCount: false }),

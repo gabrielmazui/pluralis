@@ -7,9 +7,10 @@ import { AvatarComponent } from '../../shared/components/avatar/avatar';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner';
 import { ToastService } from '../../shared/services/toast.service';
 import { ESPECIALIDADES_PROFISSIONAIS } from '../../shared/models/auth.models';
+import { EmailCodeComponent } from '../auth/email-code/email-code';
 
 @Component({
-  imports: [FormsModule, AvatarComponent, LoadingSpinnerComponent],
+  imports: [FormsModule, AvatarComponent, LoadingSpinnerComponent, EmailCodeComponent],
   templateUrl: './perfil.html',
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
@@ -25,6 +26,9 @@ export class PerfilComponent implements OnInit {
   uploadingFoto = signal(false);
   saved = signal(false);
   submitted = signal(false);
+  mfaChallenge = signal<string | null>(null);
+  mfaBusy = signal(false);
+  mfaError = signal('');
 
   nome = signal('');
   bio = signal('');
@@ -33,6 +37,39 @@ export class PerfilComponent implements OnInit {
   outraEspecialidade = signal('');
   especialidades = ESPECIALIDADES_PROFISSIONAIS;
   fotoUrl = signal<string | null>(null);
+
+  requestMfa() {
+    if (this.mfaBusy()) return;
+    this.mfaBusy.set(true);
+    this.mfaError.set('');
+    this.auth.requestMfa().subscribe({
+      next: result => {
+        this.mfaChallenge.set(result.desafioId);
+        this.mfaBusy.set(false);
+      },
+      error: err => {
+        this.mfaError.set(err.error?.message ?? 'Não foi possível enviar o código.');
+        this.mfaBusy.set(false);
+      },
+    });
+  }
+
+  confirmMfa(codigo: string) {
+    const id = this.mfaChallenge();
+    if (!id || this.mfaBusy()) return;
+    this.mfaBusy.set(true);
+    this.mfaError.set('');
+    this.auth.enableMfa(id, codigo).subscribe({
+      next: () => {
+        this.mfaChallenge.set(null);
+        this.mfaBusy.set(false);
+      },
+      error: err => {
+        this.mfaError.set(err.error?.message ?? 'Não foi possível confirmar o código.');
+        this.mfaBusy.set(false);
+      },
+    });
+  }
 
   ngOnInit() {
     this.perfilService.get().subscribe({

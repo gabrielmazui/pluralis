@@ -30,10 +30,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (token != null
             && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                var userId = jwt.subject(token);
-                if (!revocations.contains(token)) {
+                var identity = jwt.identity(token);
+                if (!revocations.contains(token) && !revocations.stale(identity)) {
                     var authentication = new UsernamePasswordAuthenticationToken(
-                        userId.toString(), null, List.of());
+                        identity.userId().toString(), null, List.of());
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
             } catch (JwtException | IllegalArgumentException ignored) {
