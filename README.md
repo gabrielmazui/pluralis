@@ -225,4 +225,4 @@ O Compose padrão gera os relatórios em ordem cronológica. Para oferecer tamb�
 docker compose -f docker-compose.yml -f docker-compose.report-ai.yml up -d --build
 ```
 
-Configure REPORT_AI_API_KEY no .env do servidor com uma chave da Groq. Com dados fictícios, habilite REPORT_AI_ALLOW_RECORDS=true para testar. A opção envia trechos de registros e transcrições ao provedor, inclusive texto que pode identificar pessoas. Para uso real, habilite somente após validar as condições de tratamento de dados. O relatório agrupa por tema trechos extraídos dos registros; o formato cronológico funciona sem API.
+Configure REPORT_AI_API_KEY no .env do servidor com uma chave da Groq. Com dados fictícios, habilite REPORT_AI_ALLOW_RECORDS=true para testar. A opção envia trechos de registros e transcrições ao provedor, inclusive texto que pode identificar pessoas. Para uso real, habilite somente após validar as condições de tratamento de dados. O relatório sintetiza os registros em português brasileiro, organiza as observações por tema e vincula os tópicos às fontes; o formato cronológico funciona sem API.

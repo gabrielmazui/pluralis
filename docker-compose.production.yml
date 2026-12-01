@@ -1,8 +1,12 @@
 services:
   postgres:
+    mem_limit: 1536m
+    memswap_limit: 1536m
     ports: !reset []
 
   backend:
+    mem_limit: 1536m
+    memswap_limit: 1536m
     ports: !reset []
     environment:
       SESSION_COOKIE_SECURE: "true"
@@ -10,13 +14,23 @@ services:
       SERVER_FORWARD_HEADERS_STRATEGY: framework
 
   seed:
+    mem_limit: 256m
+    memswap_limit: 256m
     profiles: [demo]
 
+  transcriber:
+    mem_limit: 2048m
+    memswap_limit: 2048m
+
   backup:
+    mem_limit: 256m
+    memswap_limit: 256m
     volumes:
       - ${PRODUCTION_BACKUP_DIR:-./backups-production}:/backups
 
   frontend:
+    mem_limit: 256m
+    memswap_limit: 256m
     build:
       dockerfile: Dockerfile.production
     environment:

@@ -30,11 +30,14 @@ public class UploadController {
     private final JdbcClient jdbc;
     private final EncryptedUploads uploads;
     private final DataEncryption encryption;
+    private final TranscricoesAudio transcricoes;
 
-    public UploadController(JdbcClient jdbc, EncryptedUploads uploads, DataEncryption encryption) {
+    public UploadController(JdbcClient jdbc, EncryptedUploads uploads, DataEncryption encryption,
+                            TranscricoesAudio transcricoes) {
         this.jdbc = jdbc;
         this.uploads = uploads;
         this.encryption = encryption;
+        this.transcricoes = transcricoes;
     }
 
     @PostMapping
@@ -72,6 +75,8 @@ public class UploadController {
             .param("mime", mime).param("tamanho", file.getSize())
             .param("tipo", tipo).param("uploader", CurrentUser.id(auth))
             .update();
+
+        if ("audio".equals(tipo)) transcricoes.enqueue(id);
 
         return new ArquivoResponse(id, url, original, tipo, mime, file.getSize());
     }

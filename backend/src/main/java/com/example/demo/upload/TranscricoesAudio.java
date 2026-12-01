@@ -53,6 +53,11 @@ public class TranscricoesAudio {
     }
 
     public Transcricao request(UUID audioId) {
+        enqueue(audioId);
+        return get(audioId);
+    }
+
+    void enqueue(UUID audioId) {
         if (worker != null) {
             jdbc.sql("""
                 INSERT INTO transcricoes_audio (arquivo_id, estado) VALUES (:id, 'pendente')
@@ -60,7 +65,6 @@ public class TranscricoesAudio {
                 WHERE transcricoes_audio.estado = 'falhou' AND transcricoes_audio.motivo = 'temporario'
                 """).param("id", audioId).update();
         }
-        return get(audioId);
     }
 
     @Scheduled(fixedDelay = 2000)

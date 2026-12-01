@@ -8,6 +8,7 @@ compose_files=(
   docker-compose.yml
   docker-compose.production.yml
   .cloudflared/compose.production.yml
+  docker-compose.tunnel-limits.yml
   docker-compose.report-ai.yml
 )
 

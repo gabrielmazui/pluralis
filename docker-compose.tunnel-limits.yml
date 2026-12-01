@@ -1,0 +1,4 @@
+services:
+  tunnel:
+    mem_limit: 256m
+    memswap_limit: 256m
