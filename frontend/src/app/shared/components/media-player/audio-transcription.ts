@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { exhaustMap, Subject, takeUntil, takeWhile, timer } from 'rxjs';
 
@@ -10,21 +11,58 @@ interface Transcription {
 
 @Component({
   selector: 'app-audio-transcription',
+  imports: [NgTemplateOutlet],
+  styles: `
+    .transcription-wave {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      width: 2rem;
+      height: 2rem;
+      flex: 0 0 2rem;
+    }
+
+    .transcription-wave span {
+      width: 3px;
+      height: 14px;
+      border-radius: 999px;
+      background: currentColor;
+      animation: transcription-wave 950ms ease-in-out infinite alternate;
+    }
+
+    .transcription-wave span:nth-child(2) { animation-delay: -450ms; }
+    .transcription-wave span:nth-child(3) { animation-delay: -700ms; }
+    .transcription-wave span:nth-child(4) { animation-delay: -250ms; }
+
+    @keyframes transcription-wave {
+      from { transform: scaleY(.28); opacity: .55; }
+      to { transform: scaleY(1.25); opacity: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .transcription-wave span { animation: none; }
+      .transcription-wave span:nth-child(odd) { transform: scaleY(.55); }
+    }
+  `,
   template: `
     @if (endpoint()) {
-      <div class="mt-2">
-        <button type="button" class="btn btn-ghost btn-xs text-primary gap-1" [attr.aria-expanded]="open()"
-          (click)="toggle()">
-          {{ open() ? 'Ocultar transcrição' : 'Transcrição' }}
-        </button>
+      <div class="mt-2 rounded-xl border border-base-300 bg-base-100">
+        <div class="flex items-center justify-between gap-2 px-3 py-2">
+          <span class="text-xs font-semibold text-base-content">Transcrição do áudio</span>
+          <button type="button" class="btn btn-ghost btn-xs text-primary" [attr.aria-expanded]="open()"
+            (click)="toggle()">
+            {{ open() ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
         @if (open()) {
-          <section class="mt-1 rounded-xl border border-base-300 bg-base-100 p-3 text-sm text-base-content"
+          <section class="border-t border-base-300 p-3 text-sm text-base-content"
             aria-label="Transcrição do áudio">
             @if (error()) {
               <p role="alert">Não foi possível consultar a transcrição.</p>
               <button class="btn btn-ghost btn-xs mt-1" type="button" (click)="load()">Tentar novamente</button>
             } @else if (loading()) {
-              <p role="status">Consultando transcrição…</p>
+              <ng-container *ngTemplateOutlet="progress; context: { $implicit: 'Consultando transcrição…' }" />
             } @else if (transcript(); as item) {
               @switch (item.estado) {
                 @case ('nova') {
@@ -32,10 +70,15 @@ interface Transcription {
                     Gerar transcrição
                   </button>
                 }
-                @case ('pendente') { <p role="status">Aguardando para transcrever…</p> }
-                @case ('processando') { <p role="status">Transcrevendo áudio…</p> }
+                @case ('pendente') {
+                  <ng-container *ngTemplateOutlet="progress; context: { $implicit: 'Gerando transcrição… Áudio na fila.' }" />
+                }
+                @case ('processando') {
+                  <ng-container *ngTemplateOutlet="progress; context: { $implicit: 'Gerando transcrição…' }" />
+                }
                 @case ('pronta') {
                   @if (item.texto) {
+                    <p class="mb-1 font-medium" role="status">Transcrição pronta</p>
                     <p class="whitespace-pre-wrap break-words">{{ item.texto }}</p>
                     <p class="mt-2 text-xs opacity-70">Transcrição automática. Pode conter erros.</p>
                   } @else {
@@ -59,6 +102,14 @@ interface Transcription {
         }
       </div>
     }
+    <ng-template #progress let-label>
+      <div class="flex items-center gap-2 text-primary" role="status">
+        <span class="transcription-wave" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </span>
+        <span class="text-xs font-semibold">{{ label }}</span>
+      </div>
+    </ng-template>
   `,
   host: { '(click)': '$event.stopPropagation()' },
 })
@@ -66,7 +117,7 @@ export class AudioTranscriptionComponent {
   private readonly http = inject(HttpClient);
   private readonly cancel = new Subject<void>();
   readonly src = input.required<string>();
-  readonly open = signal(false);
+  readonly open = signal(true);
   readonly loading = signal(false);
   readonly error = signal(false);
   readonly transcript = signal<Transcription | null>(null);
@@ -79,12 +130,13 @@ export class AudioTranscriptionComponent {
 
   constructor() {
     effect(() => {
-      this.endpoint();
+      const url = this.endpoint();
       this.cancel.next();
-      this.open.set(false);
+      this.open.set(true);
       this.transcript.set(null);
       this.error.set(false);
       this.loading.set(false);
+      if (url) this.load();
     });
   }
 

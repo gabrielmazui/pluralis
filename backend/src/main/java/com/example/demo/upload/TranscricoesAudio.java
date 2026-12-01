@@ -35,7 +35,8 @@ public class TranscricoesAudio {
         if (workerUrl.isBlank()) {
             worker = null;
         } else {
-            var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+            var client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofSeconds(5)).build();
             var requests = new JdkClientHttpRequestFactory(client);
             requests.setReadTimeout(Duration.ofMinutes(5));
             worker = RestClient.builder().baseUrl(workerUrl).requestFactory(requests).build();
@@ -88,13 +89,17 @@ public class TranscricoesAudio {
         try {
             String filename = job.url().substring(job.url().lastIndexOf('/') + 1);
             if (!EncryptedUploads.validFilename(filename)) throw new IOException("Invalid stored filename");
+            byte[] audio = uploads.read(filename);
             String text = worker.post().uri("/transcribe").contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(uploads.read(filename)).retrieve().body(String.class);
+                .contentLength(audio.length).body(audio).retrieve().body(String.class);
             finish(job, attempt, "pronta", encryption.encode(text == null ? "" : text, CONTEXT, job.arquivoId()), null);
         } catch (HttpClientErrorException error) {
             int status = error.getStatusCode().value();
             String reason = status == 413 ? "limite" : status == 422 ? "invalido" : "temporario";
             finish(job, attempt, "falhou", null, reason);
+        } catch (org.springframework.web.client.HttpServerErrorException error) {
+            log.warn("Serviço de transcrição respondeu com HTTP {}", error.getStatusCode().value());
+            finish(job, attempt, "falhou", null, "temporario");
         } catch (IOException | RuntimeException error) {
             log.warn("Falha ao processar transcrição de áudio ({})", error.getClass().getSimpleName());
             finish(job, attempt, "falhou", null, "temporario");

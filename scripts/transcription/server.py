@@ -1,5 +1,6 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
+import logging
 
 import av
 import numpy as np
@@ -61,10 +62,15 @@ class Handler(BaseHTTPRequestHandler):
         except (av.error.FFmpegError, ValueError):
             self.send_error(422)
             return
+        except Exception:
+            logging.exception("Falha ao decodificar o áudio")
+            self.send_error(500)
+            return
         try:
             segments, _ = self.server.model.transcribe(audio, beam_size=3, vad_filter=True)
             result = "\n".join(segment.text.strip() for segment in segments if segment.text.strip())
         except Exception:
+            logging.exception("Falha na inferência da transcrição")
             self.send_error(500)
             return
         body = result.encode("utf-8")

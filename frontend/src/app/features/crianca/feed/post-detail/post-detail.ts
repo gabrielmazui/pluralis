@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../../../../shared/services/confirmation.service';
 import { PrivateMediaDirective } from '../../../../shared/components/private-media.directive';
 import { Component, input, output, signal, inject, computed, OnInit } from '@angular/core';
 import { Comentario, Registro } from '../../../../shared/models/feed.models';
@@ -17,6 +18,7 @@ import { ToastService } from '../../../../shared/services/toast.service';
   templateUrl: './post-detail.html',
 })
 export class PostDetailComponent implements OnInit {
+  private readonly confirmation = inject(ConfirmationService);
   registro = input.required<Registro>();
   crianca = input.required<Crianca>();
   close = output<void>();
@@ -59,9 +61,9 @@ export class PostDetailComponent implements OnInit {
     return canModerateContent(this.crianca(), comment.autorId, this.auth.currentUser()?.id);
   }
 
-  deleteComment(comment: Comentario) {
+  async deleteComment(comment: Comentario) {
     if (this.deletingComment() || !this.canDeleteComment(comment)) return;
-    if (!window.confirm('Excluir este comentário?')) return;
+    if (!(await this.confirmation.ask('Excluir este comentário?'))) return;
     this.deletingComment.set(comment.id);
     this.feedService.deleteComentario(this.crianca().id, this.registro().id, comment.id).subscribe({
       next: () => {

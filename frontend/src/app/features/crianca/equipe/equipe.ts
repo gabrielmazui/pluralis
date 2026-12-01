@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../../../shared/services/confirmation.service';
 import { Component, inject, signal, computed } from '@angular/core';
 import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, filter } from 'rxjs';
@@ -21,6 +22,7 @@ import { FormsModule } from '@angular/forms';
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
 export class EquipeComponent {
+  private readonly confirmation = inject(ConfirmationService);
   private criancaService = inject(CriancaService);
   private state = inject(CriancaStateService);
   private auth = inject(AuthService);
@@ -65,8 +67,8 @@ export class EquipeComponent {
     this.showModal.set(false);
   }
 
-  removeMember(membro: Membro) {
-    if (!window.confirm(`Remover ${membro.nome} da equipe desta criança?`)) return;
+  async removeMember(membro: Membro) {
+    if (!(await this.confirmation.ask(`Remover ${membro.nome} da equipe desta criança?`))) return;
     this.criancaService.removeMember(this.criancaId(), membro.id).subscribe({
       next: () => {
         this.membros.update(prev => prev.filter(item => item.id !== membro.id));

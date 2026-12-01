@@ -54,6 +54,12 @@ services:
   transcriber:
     build: ./scripts/transcription
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8090), 2).close()"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
     read_only: true
     cap_drop: [ALL]
     security_opt:

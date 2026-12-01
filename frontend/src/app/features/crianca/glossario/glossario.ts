@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../../../shared/services/confirmation.service';
 import { Component, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -20,6 +21,7 @@ import { RouterLink } from '@angular/router';
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
 export class GlossarioComponent {
+  private readonly confirmation = inject(ConfirmationService);
   private glossarioService = inject(GlossarioService);
   auth = inject(AuthService);
   private state = inject(CriancaStateService);
@@ -181,9 +183,9 @@ export class GlossarioComponent {
       && canModerateContent(this.crianca(), term.criadoPorId, this.auth.currentUser()?.id);
   }
 
-  delete(term: Termo) {
+  async delete(term: Termo) {
     if (!this.canDelete(term)) return;
-    if (!window.confirm(`Excluir o termo “${term.termo}”?`)) return;
+    if (!(await this.confirmation.ask(`Excluir o termo “${term.termo}”?`))) return;
     this.glossarioService.delete(this.criancaId(), term.id).subscribe({
       next: () => {
         this.termos.update(items => items.filter(item => item.id !== term.id));

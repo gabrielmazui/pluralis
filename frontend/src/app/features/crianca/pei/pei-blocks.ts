@@ -1,4 +1,5 @@
-import { Component, input, output } from '@angular/core';
+import { ConfirmationService } from '../../../shared/services/confirmation.service';
+import { inject, Component, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PeiBlocks, PeiTable } from './pei-document';
 
@@ -17,6 +18,7 @@ import { PeiBlocks, PeiTable } from './pei-document';
   `,
 })
 export class PeiBlocksComponent {
+  private readonly confirmation = inject(ConfirmationService);
   content = input.required<PeiBlocks>();
   allowText = input(true);
   changed = output<void>();
@@ -30,9 +32,9 @@ export class PeiBlocksComponent {
     this.changed.emit();
   }
 
-  removeText(index: number) {
+  async removeText(index: number) {
     const texts = this.content().texts;
-    if (!texts || (texts[index]?.trim() && !confirm('Remover este bloco de texto?'))) return;
+    if (!texts || (texts[index]?.trim() && !(await this.confirmation.ask('Remover este bloco de texto?')))) return;
     texts.splice(index, 1);
     this.changed.emit();
   }
@@ -68,8 +70,8 @@ export class PeiBlocksComponent {
     this.changed.emit();
   }
 
-  removeColumn(table: PeiTable, index: number) {
-    if (table.rows.some(row => row[index].trim()) && !confirm('Remover a coluna e seus dados?')) return;
+  async removeColumn(table: PeiTable, index: number) {
+    if (table.rows.some(row => row[index].trim()) && !(await this.confirmation.ask('Remover a coluna e seus dados?'))) return;
     table.columns.splice(index, 1);
     table.rows.forEach(row => row.splice(index, 1));
     this.changed.emit();

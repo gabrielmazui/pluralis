@@ -29,12 +29,18 @@
           <h2 id="pei-ai-title" class="font-bold text-lg">Sugestões para o PEI</h2>
           <p class="text-sm text-base-content/70">Use um relatório da equipe para preparar propostas de tópicos e complementos.</p>
         </div>
+        <div class="flex flex-wrap items-center gap-2">
+        @if (suggestions()?.lotes?.length) {
+          <button type="button" class="btn btn-ghost btn-sm text-error" [disabled]="locked()"
+            (click)="deleteAllSuggestions()">Excluir todas as sugestões</button>
+        }
         @if (suggestions()?.iaDisponivel) {
           <button type="button" class="btn btn-primary btn-sm rounded-xl" [disabled]="locked()"
             (click)="openSuggestionReports(suggestionDialog)">Gerar sugestões com IA</button>
         } @else if (suggestions()) {
           <p class="text-sm text-base-content/70">A IA online está desativada.</p>
         }
+        </div>
       </div>
       @if (generatingSuggestions()) {
         <div role="status" class="flex items-center gap-3 rounded-2xl bg-base-100 p-4 mt-4">

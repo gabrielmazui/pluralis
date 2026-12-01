@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../../../shared/services/confirmation.service';
 import { Component, computed, effect, inject, signal, HostListener } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -20,6 +21,7 @@ import type { PeiProposal, PeiReport, PeiSuggestionPage } from './pei-suggestion
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
 export class PeiComponent {
+  private readonly confirmation = inject(ConfirmationService);
   private http = inject(HttpClient);
   private state = inject(CriancaStateService);
   private legacy = inject(PeiService);
@@ -99,7 +101,7 @@ export class PeiComponent {
     this.checkingSuggestions = url;
     try {
       const result = await firstValueFrom(this.http.get<PeiSuggestionPage>(url));
-      if (url === this.suggestionsUrl()) {
+      if (url === this.suggestionsUrl() && this.checkingSuggestions === url) {
         this.suggestions.set(result);
         this.waitingForSuggestions.set(false);
       }
@@ -107,6 +109,27 @@ export class PeiComponent {
       if (url === this.suggestionsUrl()) this.suggestionError.set('Não foi possível consultar as sugestões.');
     } finally {
       if (this.checkingSuggestions === url) this.checkingSuggestions = '';
+    }
+  }
+
+  async deleteAllSuggestions() {
+    if (this.locked() || !this.suggestions()?.lotes.length) return;
+    const url = this.suggestionsUrl();
+    if (!(await this.confirmation.ask('Excluir todas as sugestões de IA deste período? Os textos já aplicados ao PEI serão mantidos.'))) return;
+    if (this.locked() || url !== this.suggestionsUrl()) return;
+
+    this.busy.set(true);
+    this.suggestionError.set('');
+    try {
+      await firstValueFrom(this.http.delete(url));
+      if (url !== this.suggestionsUrl()) return;
+      this.checkingSuggestions = '';
+      this.suggestions.update(page => page ? { ...page, lotes: [] } : page);
+      this.status.set('Sugestões de IA excluídas');
+    } catch {
+      this.suggestionError.set('Não foi possível excluir as sugestões de IA.');
+    } finally {
+      this.busy.set(false);
     }
   }
 
@@ -258,8 +281,8 @@ export class PeiComponent {
     (topic.subtopics ??= []).push({ key: crypto.randomUUID(), title: 'Novo subtópico', text: '' });
     this.edit();
   }
-  removeTextField(topic: Topic, key: string) {
-    if (topic.fields[key]?.trim() && !confirm('Remover o campo e o texto digitado?')) return;
+  async removeTextField(topic: Topic, key: string) {
+    if (topic.fields[key]?.trim() && !(await this.confirmation.ask('Remover o campo e o texto digitado?'))) return;
     delete topic.fields[key];
     topic.hiddenFields = [...(topic.hiddenFields ?? []), key];
     this.edit();
@@ -268,14 +291,14 @@ export class PeiComponent {
     topic.hiddenFields = topic.hiddenFields?.filter(field => field !== key);
     this.edit();
   }
-  removeSubtopicText(subtopic: Subtopic) {
-    if (subtopic.text.trim() && !confirm('Remover este texto do subtópico?')) return;
+  async removeSubtopicText(subtopic: Subtopic) {
+    if (subtopic.text.trim() && !(await this.confirmation.ask('Remover este texto do subtópico?'))) return;
     subtopic.text = '';
     subtopic.hideText = true;
     this.edit();
   }
-  removeSubtopic(topic: Topic, subtopic: Subtopic) {
-    if (!confirm('Remover este subtópico do rascunho?')) return;
+  async removeSubtopic(topic: Topic, subtopic: Subtopic) {
+    if (!(await this.confirmation.ask('Remover este subtópico do rascunho?'))) return;
     topic.subtopics = topic.subtopics?.filter(item => item.key !== subtopic.key);
     this.edit();
   }
@@ -376,7 +399,7 @@ export class PeiComponent {
   }
 
   async restore(version: PeiVersion) {
-    if (this.busy() || !confirm('Carregar esta versão no editor e substituir o rascunho desse período?')) return;
+    if (this.busy() || !(await this.confirmation.ask('Carregar esta versão no editor e substituir o rascunho desse período?'))) return;
     this.busy.set(true); this.error.set('');
     try {
       if (!(await this.flushDraft())) return;
@@ -410,6 +433,6 @@ export class PeiComponent {
   @HostListener('window:beforeunload', ['$event'])
   beforeUnload(event: BeforeUnloadEvent) { if (this.loaded() && this.dirty()) event.preventDefault(); }
   async canLeave() {
-    return !this.busy() && (await this.flushDraft() || confirm('Há alterações não salvas no PEI. Sair sem salvar?'));
+    return !this.busy() && (await this.flushDraft() || (await this.confirmation.ask('Há alterações não salvas no PEI. Sair sem salvar?')));
   }
 }

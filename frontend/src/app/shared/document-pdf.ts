@@ -111,7 +111,10 @@ export async function renderDocumentPdf(
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const supported = new Set(font.getCharacterSet());
-  const clean = Array.from(text.normalize(), char => (
+  const normalized = text.normalize()
+    .replace(/[\u2010\u2011\u2212]/gu, '-')
+    .replace(/[\u00ad\u200b\ufeff]/gu, '');
+  const clean = Array.from(normalized, char => (
     char === '\n' || /\s/u.test(char) || supported.has(char.codePointAt(0)!) ? char : '?'
   )).join('');
   const lines: string[] = [];

@@ -99,6 +99,17 @@ public class PeiSugestoesController {
             "Já há sugestões para este relatório ou uma geração em andamento.");
     }
 
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAll(@PathVariable UUID child, @RequestParam int ano, @RequestParam int semestre,
+                          Authentication auth) {
+        UUID user = authorize(child, ano, semestre, auth);
+        jdbc.sql("""
+            DELETE FROM sugestoes_pei
+            WHERE crianca_id=:child AND usuario_id=:user AND ano=:year AND semestre=:semester
+            """).param("child", child).param("user", user).param("year", ano).param("semester", semestre).update();
+    }
+
     @PostMapping("/{batch}/{proposal}")
     @Transactional
     public PeiDocumentoController.Document decide(@PathVariable UUID child, @PathVariable UUID batch, @PathVariable UUID proposal,

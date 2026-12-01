@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../../../shared/services/confirmation.service';
 import { PrivateMediaDirective } from '../../../shared/components/private-media.directive';
 import { Component, inject, signal, computed, ElementRef, AfterViewInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -24,6 +25,7 @@ import { canModerateContent } from '../../../shared/models/crianca.models';
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
 export class FeedComponent implements AfterViewInit {
+  private readonly confirmation = inject(ConfirmationService);
   private feedService = inject(FeedService);
   auth = inject(AuthService);
   private state = inject(CriancaStateService);
@@ -131,10 +133,10 @@ export class FeedComponent implements AfterViewInit {
     return canModerateContent(this.crianca(), registro.autorId, this.auth.currentUser()?.id);
   }
 
-  deleteRegistro(registro: Registro) {
+  async deleteRegistro(registro: Registro) {
     const id = this.crianca()?.id;
     if (!id || this.deleting() || !this.canDeleteRegistro(registro)) return;
-    if (!window.confirm('Excluir este registro?')) return;
+    if (!(await this.confirmation.ask('Excluir este registro?'))) return;
     this.deleting.set(registro.id);
     this.feedService.delete(id, registro.id).subscribe({
       next: () => {

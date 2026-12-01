@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../../../shared/services/confirmation.service';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -11,6 +12,7 @@ import { ToastService } from '../../../shared/services/toast.service';
   host: { class: 'flex-1 min-h-0 overflow-y-auto' },
 })
 export class GlossarioPessoalComponent {
+  private readonly confirmation = inject(ConfirmationService);
   private service = inject(GlossarioService);
   private toast = inject(ToastService);
   terms = signal<TermoPessoal[]>([]);
@@ -63,8 +65,8 @@ export class GlossarioPessoalComponent {
     });
   }
 
-  delete(item: TermoPessoal) {
-    if (this.saving() || !window.confirm(`Excluir “${item.termo}” do seu glossário pessoal?`)) return;
+  async delete(item: TermoPessoal) {
+    if (this.saving() || !(await this.confirmation.ask(`Excluir “${item.termo}” do seu glossário pessoal?`))) return;
     this.saving.set(true);
     this.service.deletePersonal(item.id).subscribe({
       next: () => {

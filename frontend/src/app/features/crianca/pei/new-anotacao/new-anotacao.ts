@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../../../../shared/services/confirmation.service';
 import { Component, inject, input, output, signal, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PEI_SECTIONS } from '../../../../shared/models/pei-template';
@@ -12,6 +13,7 @@ import { ToastService } from '../../../../shared/services/toast.service';
   templateUrl: './new-anotacao.html',
 })
 export class NewAnotacaoComponent implements OnInit {
+  private readonly confirmation = inject(ConfirmationService);
   criancaId = input.required<string>();
   existing = input<AnotacaoPei | null>(null);
   initialCategory = input<CategoriaPei>('anamnese');
@@ -40,10 +42,10 @@ export class NewAnotacaoComponent implements OnInit {
     return composeNote(this.selected(), this.conteudo(),
       this.categoria() === 'objetivo' && !this.existing() ? this.fields : {});
   }
-  requestClose() {
+  async requestClose() {
     if (this.loading()) return;
     const original = this.existing()?.conteudo.trim() ?? '';
-    if (this.content().trim() !== original && !window.confirm('Fechar sem salvar esta anotação?')) return;
+    if (this.content().trim() !== original && !(await this.confirmation.ask('Fechar sem salvar esta anotação?'))) return;
     this.close.emit();
   }
   categoria = signal<CategoriaPei>('anamnese');
