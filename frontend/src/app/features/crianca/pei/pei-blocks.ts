@@ -6,6 +6,15 @@ import { PeiBlocks, PeiTable } from './pei-document';
   selector: 'app-pei-blocks',
   imports: [FormsModule],
   templateUrl: './pei-blocks.html',
+  styles: `
+    .field { display: block; font-size: 13px; font-weight: 700; margin-bottom: 20px; }
+    .field textarea {
+      display: block; width: 100%; resize: vertical; min-height: 70px; margin-top: 7px;
+      border: 1px solid var(--color-base-300); border-radius: 9px; padding: 12px;
+      line-height: 1.6; font-weight: 400; background: var(--color-base-100);
+    }
+    .field textarea:focus { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  `,
 })
 export class PeiBlocksComponent {
   content = input.required<PeiBlocks>();

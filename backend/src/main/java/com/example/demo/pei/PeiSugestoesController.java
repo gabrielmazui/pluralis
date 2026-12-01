@@ -88,7 +88,7 @@ public class PeiSugestoesController {
     public void request(@PathVariable UUID child, @RequestParam int ano, @RequestParam int semestre,
                         @RequestParam UUID relatorio, Authentication auth) {
         UUID user = authorize(child, ano, semestre, auth);
-        if (!ai.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "A IA local está desativada.");
+        if (!ai.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "A IA online está desativada.");
         reports.get(child, relatorio, user);
         int inserted = jdbc.sql("""
             INSERT INTO sugestoes_pei(id,crianca_id,usuario_id,relatorio_id,ano,semestre,revisao)

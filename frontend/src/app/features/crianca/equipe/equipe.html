@@ -131,3 +131,16 @@
     }
   </div>
 }
+
+@if (administratorTarget(); as member) {
+  <div class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+    <div class="modal-box">
+      <h2 class="text-lg font-bold" id="admin-title">{{ member.administrador ? 'Remover administração' : 'Tornar administrador' }}</h2>
+      <p class="mt-3">Confirme a alteração de permissões de {{ member.nome }} nesta equipe.</p>
+      <div class="modal-action">
+        <button type="button" class="btn btn-ghost" (click)="administratorTarget.set(null)">Cancelar</button>
+        <button type="button" class="btn btn-primary" (click)="confirmAdministrator(member)">Confirmar</button>
+      </div>
+    </div>
+  </div>
+}

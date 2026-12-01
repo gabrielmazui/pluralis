@@ -8,6 +8,14 @@ export class CriancaService {
   private http = inject(HttpClient);
   private base = `${environment.apiUrl}/criancas`;
 
+  invitations() {
+    return this.http.get<{ id: string; nome: string; convidadoPor: string }[]>(`${this.base}/convites`);
+  }
+
+  respond(id: string, aceitar: boolean) {
+    return this.http.put<void>(`${this.base}/convites/${id}`, { aceitar });
+  }
+
   list() {
     return this.http.get<Crianca[]>(this.base);
   }

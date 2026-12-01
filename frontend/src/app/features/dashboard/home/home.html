@@ -15,7 +15,20 @@
           </svg>
           <input class="grow" type="search" placeholder="Buscar pelo nome da criança..."
             [ngModel]="search()" (ngModelChange)="search.set($event)" />
-          @if (search()) {
+          @if (invitations().length) {
+      <section class="calm-surface rounded-3xl p-6">
+        <h2 class="font-bold text-lg">Convites de equipe</h2>
+        @for (item of invitations(); track item.id) {
+          <div class="flex flex-wrap items-center gap-3 mt-4">
+            <p class="grow">{{ item.convidadoPor }} convidou você para a equipe de {{ item.nome }}.</p>
+            <button type="button" class="btn btn-ghost" [disabled]="!!responding()" (click)="respond(item.id, false)">Recusar</button>
+            <button type="button" class="btn btn-primary" [disabled]="!!responding()" (click)="respond(item.id, true)">Aceitar</button>
+          </div>
+        }
+      </section>
+    }
+
+    @if (search()) {
             <button type="button" class="btn btn-ghost btn-xs btn-circle" (click)="search.set('')" aria-label="Limpar busca">✕</button>
           }
         </label>

@@ -24,6 +24,7 @@ export interface Crianca {
 }
 
 export interface CriancaRequest {
+  fotoUrl?: string;
   nome: string;
   dataNascimento?: string;
   observacoes?: string;
@@ -63,7 +64,7 @@ export interface Membro {
 
 export interface AddMemberRequest {
   email: string;
-  papel: Papel;
+  papel?: Papel;
   funcaoProfissional?: FuncaoProfissional;
   relacaoResponsavel?: RelacaoResponsavel;
   descricaoFuncao?: string;

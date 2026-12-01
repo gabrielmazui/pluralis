@@ -1,3 +1,4 @@
+import { ToastService } from '../../../shared/services/toast.service';
 import { Component, inject, signal, OnInit, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CriancaService } from '../../../shared/services/crianca.service';
@@ -27,7 +28,36 @@ export class HomeComponent implements OnInit {
       : this.criancas();
   });
 
+  private toast = inject(ToastService);
+  invitations = signal<{ id: string; nome: string; convidadoPor: string }[]>([]);
+  responding = signal<string | null>(null);
+
+  respond(id: string, accept: boolean) {
+    if (this.responding()) return;
+    this.responding.set(id);
+    this.criancaService.respond(id, accept).subscribe({
+      next: () => {
+        this.invitations.update(list => list.filter(item => item.id !== id));
+        this.responding.set(null);
+        if (accept) this.loadChildren();
+        this.toast.success(accept ? 'Convite aceito.' : 'Convite recusado.');
+      },
+      error: () => {
+        this.responding.set(null);
+        this.toast.error('Não foi possível responder ao convite.');
+      },
+    });
+  }
+
   ngOnInit() {
+    this.loadChildren();
+    this.criancaService.invitations().subscribe({
+      next: items => this.invitations.set(items),
+      error: () => this.toast.error('Não foi possível carregar os convites.'),
+    });
+  }
+
+  private loadChildren() {
     this.criancaService.list().subscribe({
       next: list => { this.criancas.set(list); this.loading.set(false); },
       error: () => this.loading.set(false),

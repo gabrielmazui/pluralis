@@ -34,14 +34,15 @@ export class EquipeComponent {
   showModal = signal(false);
   showLeaveModal = signal(false);
   leaving = signal(false);
+  administratorTarget = signal<Membro | null>(null);
   changingRole = signal<string | null>(null);
   novoCoordenadorId = signal('');
   papelLabels = PAPEL_LABELS;
   relacaoLabels = RELACAO_RESPONSAVEL_LABELS;
   currentUserId = computed(() => this.auth.currentUser()?.id ?? '');
   currentMember = computed(() => this.membros().find(m => m.id === this.currentUserId()) ?? null);
-  otherMembers = computed(() => this.membros().filter(m => m.id !== this.currentUserId()));
-  coordinatorCandidates = computed(() => this.otherMembers());
+  otherMembers = computed(() => this.membros().filter(m => m.id !== this.currentUserId() && m.status === 'ativo'));
+  coordinatorCandidates = this.otherMembers;
   currentIsCoordinator = computed(() => this.currentMember()?.coordenador === true);
 
   constructor() {
@@ -76,11 +77,14 @@ export class EquipeComponent {
   }
 
   setAdministrator(member: Membro) {
+    this.administratorTarget.set(member);
+  }
+
+  confirmAdministrator(member: Membro) {
+    this.administratorTarget.set(null);
     const id = this.criancaId();
     if (!id || !this.currentIsCoordinator() || this.changingRole() || member.coordenador || member.status !== 'ativo') return;
     const administrator = !member.administrador;
-    const action = administrator ? 'Tornar administrador' : 'Remover administração';
-    if (!window.confirm(`${action} para ${member.nome} nesta equipe?`)) return;
 
     this.changingRole.set(member.id);
     this.criancaService.setAdministrator(id, member.id, administrator).subscribe({

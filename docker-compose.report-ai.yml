@@ -1,20 +1,7 @@
 services:
   backend:
     environment:
-      REPORT_AI_URL: http://report-ai:11434
-      REPORT_AI_MODEL: ${REPORT_AI_MODEL:-qwen3:4b}
-    networks:
-      - report-ai
-
-  report-ai:
-    build:
-      context: ./scripts/report-ai
-      args:
-        REPORT_AI_MODEL: ${REPORT_AI_MODEL:-qwen3:4b}
-    restart: unless-stopped
-    networks:
-      - report-ai
-
-networks:
-  report-ai:
-    internal: true
+      REPORT_AI_URL: ${REPORT_AI_URL:-https://api.groq.com/openai/v1}
+      REPORT_AI_MODEL: ${REPORT_AI_MODEL:-openai/gpt-oss-20b}
+      REPORT_AI_API_KEY: ${REPORT_AI_API_KEY:-}
+      REPORT_AI_ALLOW_RECORDS: ${REPORT_AI_ALLOW_RECORDS:-false}

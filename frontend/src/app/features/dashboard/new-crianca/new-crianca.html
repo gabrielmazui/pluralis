@@ -17,7 +17,7 @@
 
       <label class="form-control">
         <div class="label"><span class="label-text font-semibold">Data de nascimento</span></div>
-        <input type="date" class="input input-bordered"
+        <input type="date" [min]="minDate" [max]="maxDate" class="input input-bordered"
           [ngModel]="dataNascimento()" (ngModelChange)="dataNascimento.set($event)" name="dataNascimento" />
       </label>
 
@@ -51,9 +51,14 @@
           [ngModel]="observacoes()" (ngModelChange)="observacoes.set($event)" name="observacoes"></textarea>
       </label>
 
+      <label for="child-photo" class="label">Foto de perfil (opcional)</label>
+      <input id="child-photo" type="file" accept="image/*" class="file-input file-input-bordered w-full"
+        [disabled]="uploading() || loading()" (change)="selectPhoto($event)">
+      @if (fotoUrl()) { <p class="text-sm" role="status">Foto enviada.</p> }
+
       <div class="modal-action mt-2">
         <button type="button" class="btn btn-ghost" (click)="close()">Cancelar</button>
-        <button type="submit" class="btn btn-primary" [disabled]="loading()">
+        <button type="submit" class="btn btn-primary" [disabled]="loading() || uploading()">
           @if (loading()) { <span class="loading loading-spinner loading-sm"></span> }
           Criar
         </button>

@@ -39,7 +39,7 @@ export function exportReport(report: Relatorio, child: string, format: ExportFor
     sections.push({
       title: 'Cobertura do resumo',
       paragraphs: [
-        `Síntese gerada por IA local com base em ${fontesResumidas} de ${fontes.length} registros do período.`,
+        `Síntese gerada por IA online com base em ${fontesResumidas} de ${fontes.length} registros do período.`,
         ...(audiosSemTranscricao ? [`${audiosSemTranscricao} áudio(s) sem transcrição no momento da geração.`] : []),
       ],
     });

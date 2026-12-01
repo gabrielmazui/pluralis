@@ -59,7 +59,7 @@ public class RelatoriosRegistros {
 
     public UUID request(UUID child, UUID user, int months, boolean useAi) {
         requireModerator(child, user);
-        if (useAi && !ai.enabled()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A IA local está desativada.");
+        if (useAi && !ai.enabled()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A IA online está desativada.");
         UUID id = UUID.randomUUID();
         var now = ZonedDateTime.now(ZONE);
         int inserted = jdbc.sql("""
@@ -149,7 +149,7 @@ public class RelatoriosRegistros {
                     log.warn("Resumo local indisponível ({})", failure.getClass().getSimpleName());
                 }
                 if (summary.isEmpty()) {
-                    finish(job.id(), attempt, null, "A IA local não conseguiu gerar uma síntese. Tente novamente.");
+                    finish(job.id(), attempt, null, "A IA online não conseguiu gerar uma síntese. Tente novamente.");
                     return;
                 }
                 mode = "ia";

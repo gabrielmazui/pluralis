@@ -31,5 +31,5 @@ export function exportPei(
     return [main, ...children];
   });
   if (!sections.length) throw new Error('Preencha pelo menos um tópico para exportar o PEI.');
-  return renderDocument(format, 'Plano Educacional Individualizado', `${child} · ${semester}º semestre de ${year}`, sections);
+  return renderDocument(format, 'Plano Educacional Individualizado', `${child} · ${semester}º semestre de ${year}`, sections, true);
 }

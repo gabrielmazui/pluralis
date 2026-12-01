@@ -1,12 +1,12 @@
 <div class="space-y-3 mt-4">
   @if (allowText()) {
     @for (text of content().texts ?? []; track $index; let index = $index) {
-      <div class="rounded-xl border border-base-300 p-3">
+      <div class="field">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-sm font-semibold">Bloco de texto {{ index + 1 }}</span>
-          <button type="button" class="btn btn-xs btn-ghost text-error" (click)="removeText(index)">Remover bloco</button>
+          <span>Texto {{ index + 1 }}</span>
+          <button type="button" class="btn btn-xs btn-ghost text-error" (click)="removeText(index)">Remover campo</button>
         </div>
-        <textarea rows="4" maxlength="20000" [attr.aria-label]="'Bloco de texto ' + (index + 1)" [ngModel]="text"
+        <textarea rows="2" maxlength="20000" [attr.aria-label]="'Texto ' + (index + 1)" [ngModel]="text"
           (ngModelChange)="content().texts?.splice(index, 1, $event); changed.emit()" placeholder="Escreva aqui…"></textarea>
       </div>
     }

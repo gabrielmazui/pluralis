@@ -217,7 +217,7 @@ Os relatórios expiram após 90 dias por padrão. Para ajustar o prazo, configur
 
 O editor de PEI salva o rascunho automaticamente. A ação **Salvar versão** guarda uma cópia pessoal por um ano. No histórico, é possível baixar a cópia em PDF ou carregá-la como rascunho do período para continuar editando.
 
-Com a IA local ativa, o profissional pode escolher um relatório pronto da equipe para gerar sugestões no PEI. A geração usa os registros do relatório e os campos do modelo de PEI como referência para propor objetivos, adaptações e acompanhamento. As propostas ficam salvas para revisão no rascunho pessoal. Aceitar um complemento adiciona um subtópico ao tópico escolhido. Cada sugestão pode ser ajustada, aceita ou descartada.
+Com a IA online ativa, o profissional pode escolher um relatório pronto da equipe para gerar sugestões no PEI. A geração usa os registros do relatório e os campos do modelo de PEI como referência para propor objetivos, adaptações e acompanhamento. As propostas ficam salvas para revisão no rascunho pessoal. Aceitar um complemento adiciona um subtópico ao tópico escolhido. Cada sugestão pode ser ajustada, aceita ou descartada.
 
 O Compose padrão gera os relatórios em ordem cronológica. Para oferecer também uma síntese do período, suba o serviço local de IA junto com os arquivos Compose que você já utiliza.
 
@@ -225,4 +225,4 @@ O Compose padrão gera os relatórios em ordem cronológica. Para oferecer tamb�
 docker compose -f docker-compose.yml -f docker-compose.report-ai.yml up -d --build
 ```
 
-A imagem baixa o Qwen3 4B durante o build. Em máquinas com menos memória, defina `REPORT_AI_MODEL=qwen3:1.7b` no `.env` e reconstrua o serviço. O Ollama roda em uma rede interna do Docker e recebe os trechos do backend localmente. O resumo usa até 48 registros distribuídos pelo período. O PDF organiza a análise em seções temáticas com parágrafos curtos e informa quantos registros foram considerados. O Ollama descarrega o modelo ao concluir cada resumo. Se não for possível gerar a síntese, a lista indica a falha e o formato cronológico pode ser solicitado separadamente.
+Configure REPORT_AI_API_KEY no .env do servidor com uma chave da Groq. Com dados fictícios, habilite REPORT_AI_ALLOW_RECORDS=true para testar. A opção envia trechos de registros e transcrições ao provedor, inclusive texto que pode identificar pessoas. Para uso real, habilite somente após validar as condições de tratamento de dados. O relatório agrupa por tema trechos extraídos dos registros; o formato cronológico funciona sem API.

@@ -51,14 +51,15 @@ public class CriancaController {
         String type = jdbc.sql("SELECT tipo_usuario FROM usuarios WHERE id = :id")
             .param("id", userId).query(String.class).single();
         validateRelationship(request.relacaoResponsavel(), request.descricaoRelacao(), type);
+        if (request.fotoUrl() != null) FotosEnviadas.validar(jdbc, request.fotoUrl(), null, userId);
         UUID childId = UUID.randomUUID();
         jdbc.sql("""
-                INSERT INTO criancas (id, nome, data_nascimento, observacoes, criado_por_id)
-                VALUES (:id, :nome, :nascimento, :observacoes, :userId)
+                INSERT INTO criancas (id, nome, data_nascimento, observacoes, foto_url, criado_por_id)
+                VALUES (:id, :nome, :nascimento, :observacoes, :fotoUrl, :userId)
                 """)
             .param("id", childId).param("nome", encryption.encode(request.nome().trim(), "criancas.nome", childId))
             .param("nascimento", encryption.encode(request.dataNascimento() == null ? null : request.dataNascimento().toString(), "criancas.data_nascimento", childId)).param("observacoes", encryption.encode(request.observacoes(), "criancas.observacoes", childId))
-            .param("userId", userId).update();
+            .param("fotoUrl", request.fotoUrl()).param("userId", userId).update();
         jdbc.sql("""
                 INSERT INTO equipe_crianca
                     (crianca_id, usuario_id, papel, funcao_profissional,
@@ -148,6 +149,45 @@ public class CriancaController {
             .query(StoredChild.class).single());
     }
 
+    @GetMapping("/convites")
+    public List<ConviteResponse> convites(Authentication auth) {
+        return jdbc.sql("""
+            SELECT c.id, c.nome, u.nome AS convidado_por
+            FROM equipe_crianca e JOIN criancas c ON c.id = e.crianca_id
+            JOIN usuarios u ON u.id = e.adicionado_por_id
+            WHERE e.usuario_id = :user AND e.status = 'convidado' AND c.ativo AND c.excluido_em IS NULL
+            """).param("user", CurrentUser.id(auth)).query((rs, row) -> {
+                UUID id = rs.getObject("id", UUID.class);
+                return new ConviteResponse(id, encryption.decode(rs.getString("nome"), "criancas.nome", id),
+                    rs.getString("convidado_por"));
+            }).list();
+    }
+
+    @PutMapping("/convites/{childId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void responder(@PathVariable UUID childId, @Valid @RequestBody ConviteDecision decision, Authentication auth) {
+        UUID userId = CurrentUser.id(auth);
+        jdbc.sql("""
+            SELECT c.id FROM criancas c
+            WHERE c.id = :child AND c.ativo AND c.excluido_em IS NULL
+              AND EXISTS (SELECT 1 FROM equipe_crianca e WHERE e.crianca_id = c.id
+                          AND e.usuario_id = :user AND e.status = 'convidado')
+            FOR UPDATE OF c
+            """).param("child", childId).param("user", userId).query(UUID.class).optional()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Convite indisponível"));
+        int changed = jdbc.sql("""
+            UPDATE equipe_crianca SET status = :status
+            WHERE crianca_id = :child AND usuario_id = :user AND status = 'convidado'
+              AND EXISTS (SELECT 1 FROM criancas c WHERE c.id = :child AND c.ativo AND c.excluido_em IS NULL)
+            """).param("status", decision.aceitar() ? "ativo" : "inativo")
+            .param("child", childId).param("user", userId).update();
+        if (changed == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Convite indisponível");
+    }
+
+    public record ConviteResponse(UUID id, String nome, String convidadoPor) {}
+    public record ConviteDecision(@jakarta.validation.constraints.NotNull Boolean aceitar) {}
+
     @GetMapping("/{childId}/membros")
     public List<MembroResponse> members(@PathVariable UUID childId, Authentication auth) {
         acesso.requireMember(childId, CurrentUser.id(auth));
@@ -185,7 +225,7 @@ public class CriancaController {
             .optional()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
         boolean professional = "profissional".equals(member.tipo());
-        if (!member.tipo().equals(request.papel())) {
+        if (request.papel() != null && !member.tipo().equals(request.papel())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "O papel informado não corresponde ao tipo da conta");
         }
@@ -199,14 +239,14 @@ public class CriancaController {
             .param("childId", childId).param("userId", member.id())
             .query(Boolean.class).single();
         boolean canManageMembers = targetIsCreator || !professional;
-        jdbc.sql("""
+        int invited = jdbc.sql("""
                 INSERT INTO equipe_crianca
                     (crianca_id, usuario_id, papel, funcao_profissional, relacao_responsavel,
                      descricao_funcao, descricao_relacao, pode_ver_chat,
                      pode_gerenciar_membros, status, adicionado_por_id)
                 VALUES (:childId, :userId, :papel, :funcao, :relacao,
                         :descricaoFuncao, :descricaoRelacao, :chat,
-                        :gerencia, 'ativo', :actorId)
+                        :gerencia, 'convidado', :actorId)
                 ON CONFLICT (crianca_id, usuario_id) DO UPDATE SET
                     papel = EXCLUDED.papel,
                     funcao_profissional = EXCLUDED.funcao_profissional,
@@ -215,17 +255,19 @@ public class CriancaController {
                     descricao_relacao = EXCLUDED.descricao_relacao,
                     pode_ver_chat = EXCLUDED.pode_ver_chat,
                     pode_gerenciar_membros = EXCLUDED.pode_gerenciar_membros,
-                    status = 'ativo',
+                    status = 'convidado', administrador = false,
                     adicionado_por_id = EXCLUDED.adicionado_por_id
+                WHERE equipe_crianca.status = 'inativo'
                 """)
             .param("childId", childId).param("userId", member.id())
-            .param("papel", request.papel())
+            .param("papel", member.tipo())
             .param("funcao", professional ? request.funcaoProfissional() : null)
             .param("relacao", professional ? null : request.relacaoResponsavel())
             .param("descricaoFuncao", professional ? trimmedOrNull(request.descricaoFuncao()) : null)
             .param("descricaoRelacao", professional ? null : trimmedOrNull(request.descricaoRelacao()))
             .param("chat", true).param("gerencia", canManageMembers)
             .param("actorId", actorId).update();
+        if (invited == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Usuário já possui vínculo ou convite");
         return jdbc.sql("""
                 SELECT u.id, u.nome, u.tipo_usuario, u.especialidade, u.foto_url,
                        ec.papel, ec.funcao_profissional, ec.relacao_responsavel,
@@ -469,7 +511,12 @@ public class CriancaController {
                                  LocalDate dataNascimento,
                                  @Size(max = 5000) String observacoes,
                                  @Nullable @Pattern(regexp = "mae|pai|outro") String relacaoResponsavel,
-                                 @Size(max = 150) String descricaoRelacao) {}
+                                 @Size(max = 150) String descricaoRelacao,
+                                 @Pattern(regexp = "/api/uploads/[^/]+") @Size(max = 1000) String fotoUrl) {
+        public CriancaRequest(String nome, LocalDate nascimento, String observacoes, String relacao, String descricao) {
+            this(nome, nascimento, observacoes, relacao, descricao, null);
+        }
+    }
     public record CriancaUpdateRequest(@Size(max = 255) String nome,
                                        @PastOrPresent(message = "não pode estar no futuro")
                                        @NotOlderThan(years = 100, message = "a idade não pode ser maior que 100 anos")
@@ -480,7 +527,7 @@ public class CriancaController {
                                        @Size(max = 20) String cid10) {}
     public record AddMemberRequest(
         @NotBlank String email,
-        @NotBlank @Pattern(regexp = "profissional|responsavel") String papel,
+        @Pattern(regexp = "profissional|responsavel") String papel,
         @Nullable @Pattern(regexp = "professor|terapeuta|outro") String funcaoProfissional,
         @Nullable @Pattern(regexp = "mae|pai|outro") String relacaoResponsavel,
         @Size(max = 150) String descricaoFuncao,

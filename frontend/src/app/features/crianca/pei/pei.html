@@ -33,7 +33,7 @@
           <button type="button" class="btn btn-primary btn-sm rounded-xl" [disabled]="locked()"
             (click)="openSuggestionReports(suggestionDialog)">Gerar sugestões com IA</button>
         } @else if (suggestions()) {
-          <p class="text-sm text-base-content/70">A IA local está desativada.</p>
+          <p class="text-sm text-base-content/70">A IA online está desativada.</p>
         }
       </div>
       @if (generatingSuggestions()) {
