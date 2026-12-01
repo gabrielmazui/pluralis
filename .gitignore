@@ -6,6 +6,6 @@
 /docker-compose.tunnel.yml
 /.cloudflared/
 .gradle-local/
-tmp/pei-qa/
+/tmp/
 .vscode
 /.idea/
