@@ -137,7 +137,9 @@ do backend](backend/README.md#executar-o-backend-localmente). O backend usa
 
 ## App — Flutter
 
-O Flutter não é executado pelo Docker.
+O aplicativo Android e iOS usa a mesma interface web e o mesmo servidor do
+Pluralis. Ele não é executado pelo Docker. Consulte o [guia do aplicativo](app/README.md)
+para gerar o APK, rodar no iPhone e testar permissões e exportações.
 
 Entre na pasta:
 

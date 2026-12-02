@@ -26,6 +26,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Use a câmera para tirar fotos e gravar vídeos nos registros do Pluralis.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Use o microfone para gravar áudios e vídeos nos registros do Pluralis.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Selecione fotos ou vídeos para anexar no Pluralis.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
