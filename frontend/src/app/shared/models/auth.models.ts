@@ -14,6 +14,7 @@ export interface AuthResponse {
   expiresIn: number;
   usuario: Usuario | null;
   desafioId: string | null;
+  tiposConta?: Usuario['tipoUsuario'][];
 }
 
 export interface RegisterRequest {
@@ -31,6 +32,7 @@ export interface LoginRequest {
   email: string;
   senha: string;
   lembrarDeMim?: boolean;
+  tipoUsuario?: Usuario['tipoUsuario'];
 }
 
 export const ESPECIALIDADES_PROFISSIONAIS = [

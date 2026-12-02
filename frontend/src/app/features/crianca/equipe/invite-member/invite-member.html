@@ -3,10 +3,20 @@
     <h2 class="font-bold text-lg mb-4" id="invite-title">Convidar para a equipe</h2>
     <label class="label" for="invite-email">E-mail da pessoa</label>
     <input class="input input-bordered w-full" id="invite-email" name="email" type="email" required
-      [ngModel]="email()" (ngModelChange)="email.set($event)">
+      [ngModel]="email()" (ngModelChange)="changeEmail($event)" [disabled]="loading()">
+    @if (escolherPapel()) {
+      <label class="form-control mt-3">
+        <span class="label-text">Este e-mail tem duas contas. Qual delas você quer convidar?</span>
+        <select class="select select-bordered w-full" name="papel" [ngModel]="papel()" (ngModelChange)="papel.set($event)">
+          <option value="">Escolher conta</option>
+          <option value="responsavel">Responsável</option>
+          <option value="profissional">Profissional</option>
+        </select>
+      </label>
+    }
     <div class="modal-action">
       <button class="btn btn-ghost" type="button" (click)="close.emit()">Cancelar</button>
-      <button class="btn btn-primary" [disabled]="loading() || !email().trim()">Enviar convite</button>
+      <button class="btn btn-primary" [disabled]="loading() || !email().trim() || (escolherPapel() && !papel())">Enviar convite</button>
     </div>
   </form>
 </div>

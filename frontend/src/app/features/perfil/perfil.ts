@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PerfilService, PerfilUsuario } from '../../shared/services/perfil.service';
@@ -15,7 +15,7 @@ import { EmailCodeComponent } from '../auth/email-code/email-code';
   templateUrl: './perfil.html',
   host: { class: 'flex flex-col flex-1 min-h-0 overflow-y-auto' },
 })
-export class PerfilComponent implements OnInit {
+export class PerfilComponent implements OnInit, OnDestroy {
   private perfilService = inject(PerfilService);
   auth = inject(AuthService);
   private uploadService = inject(UploadService);
@@ -30,6 +30,50 @@ export class PerfilComponent implements OnInit {
   mfaChallenge = signal<string | null>(null);
   mfaBusy = signal(false);
   mfaError = signal('');
+
+  deleteCountdown = signal(5);
+  deletingAccount = signal(false);
+  deleteError = signal('');
+  private deleteTimer?: ReturnType<typeof setInterval>;
+
+  openDeleteDialog(dialog: HTMLDialogElement) {
+    if (dialog.open || this.deletingAccount()) return;
+    this.deleteError.set('');
+    this.deleteCountdown.set(5);
+    dialog.showModal();
+    const deadline = Date.now() + 5000;
+    this.deleteTimer = setInterval(() => {
+      this.deleteCountdown.set(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+      if (!this.deleteCountdown()) this.stopDeleteTimer();
+    }, 100);
+  }
+
+  closeDeleteDialog(dialog: HTMLDialogElement, event?: Event) {
+    event?.preventDefault();
+    if (this.deletingAccount()) return;
+    this.stopDeleteTimer();
+    dialog.close();
+  }
+
+  deleteAccount(dialog: HTMLDialogElement) {
+    if (!dialog.open || this.deleteCountdown() || this.deletingAccount()) return;
+    this.deletingAccount.set(true);
+    this.deleteError.set('');
+    this.auth.deleteAccount().subscribe({
+      next: () => dialog.close(),
+      error: err => {
+        this.deleteError.set(err.error?.message ?? 'Não foi possível excluir a conta.');
+        this.deletingAccount.set(false);
+      },
+    });
+  }
+
+  ngOnDestroy() { this.stopDeleteTimer(); }
+
+  private stopDeleteTimer() {
+    clearInterval(this.deleteTimer);
+    this.deleteTimer = undefined;
+  }
 
   nome = signal('');
   bio = signal('');

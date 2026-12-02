@@ -1,3 +1,4 @@
+import { Usuario } from '../../../shared/models/auth.models';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,6 +13,7 @@ export class PasswordResetComponent {
   private auth = inject(AuthService);
   step = signal<'email' | 'code' | 'password' | 'done'>('email');
   email = signal('');
+  tipoConta = signal<Usuario['tipoUsuario'] | ''>('');
   password = signal('');
   confirmation = signal('');
   busy = signal(false);
@@ -20,7 +22,7 @@ export class PasswordResetComponent {
   request() {
     if (this.busy() || !this.email().trim()) return;
     this.start();
-    this.auth.requestPasswordReset(this.email().trim()).subscribe({
+    this.auth.requestPasswordReset(this.email().trim(), this.tipoConta() || undefined).subscribe({
       next: () => { this.step.set('code'); this.busy.set(false); },
       error: err => this.fail(err),
     });
@@ -29,7 +31,7 @@ export class PasswordResetComponent {
   verify(code: string) {
     if (this.busy()) return;
     this.start();
-    this.auth.verifyPasswordReset(this.email().trim(), code).subscribe({
+    this.auth.verifyPasswordReset(this.email().trim(), code, this.tipoConta() || undefined).subscribe({
       next: () => { this.step.set('password'); this.busy.set(false); },
       error: err => this.fail(err),
     });

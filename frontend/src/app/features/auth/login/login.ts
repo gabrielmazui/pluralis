@@ -1,3 +1,4 @@
+import { Usuario } from '../../../shared/models/auth.models';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -19,18 +20,26 @@ export class LoginComponent {
   error = signal('');
   loading = signal(false);
   submitted = signal(false);
+  tiposConta = signal<Usuario['tipoUsuario'][]>([]);
   desafio = signal<string | null>(null);
 
-  submit() {
+  submit(tipoUsuario?: Usuario['tipoUsuario']) {
+    if (this.loading()) return;
     this.submitted.set(true);
     if (!this.email().trim() || !this.senha().trim()) return;
     this.error.set('');
     this.loading.set(true);
-    this.auth.login({ email: this.email(), senha: this.senha(), lembrarDeMim: this.lembrarDeMim() }).subscribe({
+    this.auth.login({ email: this.email(), senha: this.senha(), lembrarDeMim: this.lembrarDeMim(), tipoUsuario }).subscribe({
       next: response => {
+        if (response.tiposConta?.length) {
+          this.tiposConta.set(response.tiposConta);
+          this.loading.set(false);
+          return;
+        }
+        this.tiposConta.set([]);
+        this.senha.set('');
         if (response.desafioId) {
           this.desafio.set(response.desafioId);
-          this.senha.set('');
           this.loading.set(false);
         } else {
           this.router.navigate(['/home']);

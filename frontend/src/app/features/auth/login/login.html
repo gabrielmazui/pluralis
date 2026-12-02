@@ -21,6 +21,22 @@
         <app-email-code [busy]="loading()" (verified)="verify($event)" />
         <button type="button" class="btn btn-ghost" [disabled]="loading()"
           (click)="desafio.set(null); error.set(''); submitted.set(false)">Voltar ao login</button>
+      } @else if (tiposConta().length) {
+        <div class="flex flex-col gap-3">
+          <h2 class="text-lg font-bold">Qual conta você quer acessar?</h2>
+          <p class="text-sm">Este e-mail tem duas contas. Se as senhas forem diferentes, use a senha da conta que quer acessar.</p>
+          <label class="form-control">
+            <span class="label-text">Senha</span>
+            <input type="password" class="input input-bordered w-full" autocomplete="current-password"
+              [disabled]="loading()" [ngModel]="senha()" (ngModelChange)="senha.set($event)" />
+          </label>
+          @for (tipo of tiposConta(); track tipo) {
+            <button type="button" class="btn btn-outline btn-primary" [disabled]="loading() || !senha().trim()"
+              (click)="submit(tipo)">{{ tipo === 'profissional' ? 'Profissional' : 'Responsável' }}</button>
+          }
+          <button type="button" class="btn btn-ghost" [disabled]="loading()"
+            (click)="tiposConta.set([]); senha.set(''); error.set(''); submitted.set(false)">Voltar</button>
+        </div>
       } @else {
       <form (ngSubmit)="submit()" class="flex flex-col gap-4">
         <label class="form-control">

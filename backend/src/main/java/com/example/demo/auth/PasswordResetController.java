@@ -59,7 +59,7 @@ public class PasswordResetController {
         try {
             sender.execute(() -> {
                 try {
-                    codes.issueRecovery(request.email().trim());
+                    codes.issueRecovery(request.email().trim(), request.tipoUsuario());
                 } catch (ResponseStatusException e) {
                     if (e.getStatusCode().is5xxServerError()) {
                         LoggerFactory.getLogger(getClass()).warn("Falha no envio de e-mail de recuperação");
@@ -77,10 +77,12 @@ public class PasswordResetController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional(noRollbackFor = EmailCodes.InvalidCode.class)
     public void verify(@Valid @RequestBody VerifyRequest request, HttpServletResponse response) {
-        UUID user = jdbc.sql("""
-            SELECT id FROM usuarios WHERE lower(email) = lower(:email) AND ativo AND excluido_em IS NULL FOR UPDATE
-            """).param("email", request.email().trim()).query(UUID.class).optional()
-            .orElseThrow(EmailCodes.InvalidCode::new);
+        var accounts = jdbc.sql("""
+            SELECT id FROM usuarios WHERE lower(email) = lower(:email) AND ativo AND excluido_em IS NULL
+              AND tipo_usuario = COALESCE(:tipo, tipo_usuario) FOR UPDATE
+            """).param("email", request.email().trim()).param("tipo", request.tipoUsuario()).query(UUID.class).list();
+        if (accounts.size() != 1) throw new EmailCodes.InvalidCode();
+        UUID user = accounts.getFirst();
         UUID challenge = jdbc.sql("""
             SELECT id FROM codigos_email WHERE usuario_id = :user AND finalidade = 'RECUPERAR'
             """).param("user", user).query(UUID.class).optional().orElseThrow(EmailCodes.InvalidCode::new);
@@ -145,8 +147,9 @@ public class PasswordResetController {
     }
 
     private record ResetAccount(UUID id, String senhaHash) {}
-    public record EmailRequest(@NotBlank @Email @Size(max = 255) String email) {}
+    public record EmailRequest(@NotBlank @Email @Size(max = 255) String email, @jakarta.validation.constraints.Pattern(regexp = "profissional|responsavel") String tipoUsuario) {}
     public record VerifyRequest(@NotBlank @Email @Size(max = 255) String email,
+                                @jakarta.validation.constraints.Pattern(regexp = "profissional|responsavel") String tipoUsuario,
                                 @NotBlank @Pattern(regexp = "[0-9]{6}") String codigo) {}
     public record NewPassword(@NotBlank @Size(min = 8, max = 72) String senhaNova,
                               @NotBlank @Size(max = 72) String confirmarSenha) {}

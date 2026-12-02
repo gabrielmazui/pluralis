@@ -49,14 +49,19 @@ public class EmailCodes {
     }
 
     @Transactional
-    public void issueRecovery(String address) {
-        jdbc.sql("""
+    public void issueRecovery(String address, String type) {
+        var accounts = jdbc.sql("""
             SELECT id, email FROM usuarios
             WHERE lower(email) = lower(:email) AND ativo AND excluido_em IS NULL
+              AND tipo_usuario = COALESCE(:tipo, tipo_usuario)
             FOR UPDATE
-            """).param("email", address)
+            """).param("email", address).param("tipo", type)
             .query((rs, row) -> new Account(rs.getObject("id", UUID.class), rs.getString("email")))
-            .optional().ifPresent(account -> issue(account.id(), account.email(), Purpose.RECUPERAR, false));
+            .list();
+        if (accounts.size() == 1) {
+            var account = accounts.getFirst();
+            issue(account.id(), account.email(), Purpose.RECUPERAR, false);
+        }
     }
 
     private record Account(UUID id, String email) {}

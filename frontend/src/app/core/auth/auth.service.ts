@@ -73,12 +73,19 @@ export class AuthService {
     );
   }
 
-  requestPasswordReset(email: string) {
-    return this.authPost<void>('password-reset/request', { email });
+  deleteAccount() {
+    return this.prepareCsrf().pipe(
+      switchMap(() => this.http.delete<void>(`${environment.apiUrl}/auth/account`)),
+      tap(() => this.clearSession()),
+    );
   }
 
-  verifyPasswordReset(email: string, codigo: string) {
-    return this.authPost<void>('password-reset/verify', { email, codigo });
+  requestPasswordReset(email: string, tipoUsuario?: Usuario['tipoUsuario']) {
+    return this.authPost<void>('password-reset/request', { email, tipoUsuario });
+  }
+
+  verifyPasswordReset(email: string, codigo: string, tipoUsuario?: Usuario['tipoUsuario']) {
+    return this.authPost<void>('password-reset/verify', { email, codigo, tipoUsuario });
   }
 
   confirmPasswordReset(senhaNova: string, confirmarSenha: string) {

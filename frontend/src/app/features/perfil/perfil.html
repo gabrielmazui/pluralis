@@ -40,6 +40,31 @@
       }
     </div>
   </section>
+
+  <section class="card bg-base-100 border border-error/30 mb-6">
+    <div class="card-body gap-3">
+      <h2 class="font-bold">Excluir conta</h2>
+      <p class="text-sm text-base-content/70">Encerra o acesso a este perfil e remove seus dados de cadastro.</p>
+      <button type="button" class="btn btn-error self-start" (click)="openDeleteDialog(deleteDialog)">Excluir minha conta</button>
+    </div>
+  </section>
+
+  <dialog #deleteDialog class="modal" aria-labelledby="delete-account-title"
+    aria-describedby="delete-account-description" (cancel)="closeDeleteDialog(deleteDialog, $event)">
+    <div class="modal-box">
+      <h2 id="delete-account-title" class="text-lg font-bold text-error">Excluir minha conta</h2>
+      <p id="delete-account-description" class="mt-3">Essa ação é definitiva para este perfil. O histórico já compartilhado com as equipes permanece disponível para elas.</p>
+      @if (deleteError()) { <p class="text-error mt-3 text-sm" role="alert">{{ deleteError() }}</p> }
+      <div class="modal-action">
+        <button type="button" class="btn btn-ghost" autofocus [disabled]="deletingAccount()"
+          (click)="closeDeleteDialog(deleteDialog)">Cancelar</button>
+        <button type="button" class="btn btn-error" [disabled]="deleteCountdown() > 0 || deletingAccount()"
+          (click)="deleteAccount(deleteDialog)">
+          {{ deletingAccount() ? 'Excluindo…' : deleteCountdown() ? 'Confirmar em ' + deleteCountdown() + ' s' : 'Excluir definitivamente' }}
+        </button>
+      </div>
+    </div>
+  </dialog>
   <div class="profile-layout">
 
   <!-- Avatar + identidade -->

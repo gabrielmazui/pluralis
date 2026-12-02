@@ -48,8 +48,9 @@ public class CriancaController {
     @Transactional
     public CriancaResponse create(@Valid @RequestBody CriancaRequest request, Authentication auth) {
         UUID userId = CurrentUser.id(auth);
-        String type = jdbc.sql("SELECT tipo_usuario FROM usuarios WHERE id = :id")
-            .param("id", userId).query(String.class).single();
+        String type = jdbc.sql("SELECT tipo_usuario FROM usuarios WHERE id = :id AND ativo AND excluido_em IS NULL FOR UPDATE")
+            .param("id", userId).query(String.class).optional()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Conta indisponível"));
         validateRelationship(request.relacaoResponsavel(), request.descricaoRelacao(), type);
         if (request.fotoUrl() != null) FotosEnviadas.validar(jdbc, request.fotoUrl(), null, userId);
         UUID childId = UUID.randomUUID();
@@ -215,14 +216,18 @@ public class CriancaController {
         if (!actor.podeGerenciarMembros()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não pode adicionar membros");
         }
-        var member = jdbc.sql("""
+        var members = jdbc.sql("""
                 SELECT id, tipo_usuario FROM usuarios
                 WHERE lower(email) = lower(:email) AND ativo = true AND excluido_em IS NULL
+                  AND tipo_usuario = COALESCE(:tipo, tipo_usuario)
                 """)
-            .param("email", request.email().trim())
+            .param("email", request.email().trim()).param("tipo", request.papel())
             .query((rs, row) -> new UsuarioTipo(
                 rs.getObject("id", UUID.class), rs.getString("tipo_usuario")))
-            .optional()
+            .list();
+        if (members.size() > 1) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+            "Este e-mail tem duas contas. Escolha qual delas convidar.");
+        var member = members.stream().findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
         boolean professional = "profissional".equals(member.tipo());
         if (request.papel() != null && !member.tipo().equals(request.papel())) {
@@ -395,6 +400,9 @@ public class CriancaController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "O novo coordenador deve ser outro membro ativo da equipe");
             }
+            jdbc.sql("SELECT id FROM usuarios WHERE id = :id AND ativo AND excluido_em IS NULL FOR UPDATE")
+                .param("id", request.novoCoordenadorId()).query(UUID.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "O novo coordenador está indisponível"));
             jdbc.sql("""
                     UPDATE equipe_crianca
                     SET coordenador = false

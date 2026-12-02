@@ -12,7 +12,8 @@
 }
 
 {$PLURALIS_ORIGIN_SCHEME}www.{$PLURALIS_DOMAIN} {
-    redir /entrar https://{$PLURALIS_DOMAIN}/login 302
+    @otherPath not path / /styles.css
+    redir @otherPath https://www.{$PLURALIS_DOMAIN}/ 302
 
     root * /srv-publico
     file_server

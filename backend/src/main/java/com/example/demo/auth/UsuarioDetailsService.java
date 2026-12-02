@@ -17,7 +17,7 @@ public class UsuarioDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        return jdbc.sql("""
+        var accounts = jdbc.sql("""
                 SELECT email, senha_hash, ativo
                 FROM usuarios
                 WHERE lower(email) = lower(:email) AND excluido_em IS NULL
@@ -28,7 +28,8 @@ public class UsuarioDetailsService implements UserDetailsService {
                 .disabled(!rs.getBoolean("ativo"))
                 .authorities("USUARIO")
                 .build())
-            .optional()
-            .orElseThrow(() -> new UsernameNotFoundException("Credenciais inválidas"));
+            .list();
+        if (accounts.size() != 1) throw new UsernameNotFoundException("Credenciais inválidas");
+        return accounts.getFirst();
     }
 }
