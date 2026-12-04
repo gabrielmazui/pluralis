@@ -4,7 +4,9 @@
       <div class="text-center">
         <img src="/pluralis-mark.svg" width="48" height="48" class="mx-auto mb-2" alt="" />
         <h1 class="text-2xl font-extrabold text-primary">Pluralis</h1>
-        <p class="text-sm text-base-content/60 mt-1">Bem-vindo de volta</p>
+        @if (!tiposConta().length) {
+          <p class="text-sm text-base-content/60 mt-1">Bem-vindo de volta</p>
+        }
       </div>
 
       @if (error()) {
@@ -22,21 +24,16 @@
         <button type="button" class="btn btn-ghost" [disabled]="loading()"
           (click)="desafio.set(null); error.set(''); submitted.set(false)">Voltar ao login</button>
       } @else if (tiposConta().length) {
-        <div class="flex flex-col gap-3">
-          <h2 class="text-lg font-bold">Qual conta você quer acessar?</h2>
-          <p class="text-sm">Este e-mail tem duas contas. Se as senhas forem diferentes, use a senha da conta que quer acessar.</p>
-          <label class="form-control">
-            <span class="label-text">Senha</span>
-            <input type="password" class="input input-bordered w-full" autocomplete="current-password"
-              [disabled]="loading()" [ngModel]="senha()" (ngModelChange)="senha.set($event)" />
-          </label>
-          @for (tipo of tiposConta(); track tipo) {
-            <button type="button" class="btn btn-outline btn-primary" [disabled]="loading() || !senha().trim()"
-              (click)="submit(tipo)">{{ tipo === 'profissional' ? 'Profissional' : 'Responsável' }}</button>
-          }
-          <button type="button" class="btn btn-ghost" [disabled]="loading()"
-            (click)="tiposConta.set([]); senha.set(''); error.set(''); submitted.set(false)">Voltar</button>
-        </div>
+        <section aria-labelledby="account-choice-heading" [attr.aria-busy]="loading()" class="flex flex-col gap-5">
+          <h2 id="account-choice-heading" class="mx-auto max-w-64 text-center text-balance text-xl font-extrabold leading-tight">
+            Qual conta você quer acessar?
+          </h2>
+          <app-account-type-cards [tipos]="tiposConta()" [disabled]="loading()" (choose)="submit($event)" />
+          <button type="button" class="btn btn-ghost btn-sm self-center" [disabled]="loading()"
+            (click)="tiposConta.set([]); senha.set(''); error.set(''); submitted.set(false)">
+            <span aria-hidden="true">←</span> Voltar ao login
+          </button>
+        </section>
       } @else {
       <form (ngSubmit)="submit()" class="flex flex-col gap-4">
         <label class="form-control">
@@ -95,10 +92,12 @@
       </form>
       }
 
-      <p class="text-center text-sm text-base-content/60">
-        Não tem conta?
-        <a routerLink="/register" class="link link-primary font-semibold">Cadastre-se</a>
-      </p>
+      @if (!desafio() && !tiposConta().length) {
+        <p class="text-center text-sm text-base-content/60">
+          Não tem conta?
+          <a routerLink="/register" class="link link-primary font-semibold">Cadastre-se</a>
+        </p>
+      }
     </div>
   </div>
 </div>

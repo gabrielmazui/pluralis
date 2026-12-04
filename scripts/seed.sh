@@ -58,15 +58,15 @@ auth() {
   if [[ "$code" == "201" ]]; then
     log "Registered: $email"
   elif [[ "$code" == "409" ]]; then
-    warn "$email already exists, logging in..."
-    curl -fsS -o /dev/null -X POST "$BASE/auth/login" \
-      --cookie "XSRF-TOKEN=$CSRF" --cookie-jar "$COOKIE_JAR" -H "X-XSRF-TOKEN: $CSRF" \
-      -H "Content-Type: application/json; charset=utf-8" \
-      --data-binary "{\"email\":\"$email\",\"senha\":\"$senha\"}"
+    warn "$email already exists."
   else
     echo -e "${RED}Auth failed for $email: $code $body${NC}" >&2
     exit 1
   fi
+  curl -fsS -o /dev/null -X POST "$BASE/auth/login" \
+    --cookie "XSRF-TOKEN=$CSRF" --cookie-jar "$COOKIE_JAR" -H "X-XSRF-TOKEN: $CSRF" \
+    -H "Content-Type: application/json; charset=utf-8" \
+    --data-binary "{\"email\":\"$email\",\"senha\":\"$senha\",\"tipoUsuario\":\"$tipo\"}" || return 1
   local session
   session=$(awk '$6 == "pluralis_session" { print $7 }' "$COOKIE_JAR")
   : "${session:?O servidor não enviou o cookie da sessão}"

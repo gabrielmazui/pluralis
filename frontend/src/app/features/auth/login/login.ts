@@ -5,9 +5,10 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastComponent } from '../../../shared/components/toast/toast';
 import { EmailCodeComponent } from '../email-code/email-code';
+import { AccountTypeCardsComponent } from '../account-type-cards/account-type-cards';
 
 @Component({
-  imports: [FormsModule, RouterLink, ToastComponent, EmailCodeComponent],
+  imports: [FormsModule, RouterLink, ToastComponent, EmailCodeComponent, AccountTypeCardsComponent],
   templateUrl: './login.html',
 })
 export class LoginComponent {
@@ -46,7 +47,9 @@ export class LoginComponent {
         }
       },
       error: (err) => {
-        this.error.set(err.error?.message ?? 'E-mail ou senha inválidos.');
+        this.error.set(tipoUsuario && err.status === 401
+          ? 'A senha informada não corresponde a esta conta. Volte ao login e use a senha desse perfil.'
+          : err.error?.message ?? 'E-mail ou senha inválidos.');
         this.loading.set(false);
       },
     });

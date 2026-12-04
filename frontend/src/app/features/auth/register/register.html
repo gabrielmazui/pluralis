@@ -17,38 +17,10 @@
         </div>
       }
 
-      @if (desafio()) {
-        <p class="text-sm">Confirme o código enviado para {{ email() }} para entrar e ativar a verificação em duas etapas.</p>
-        <app-email-code [busy]="loading()" (verified)="verify($event)" />
-        <a routerLink="/login" class="link link-primary text-sm">Voltar ao login para pedir outro código</a>
-      } @else {
       <!-- Tipo de usuário -->
       <div class="flex flex-col gap-2">
         <p class="text-sm font-semibold">Quem é você?</p>
-        <div class="grid grid-cols-2 gap-3">
-          <button type="button"
-            class="border-2 rounded-xl p-4 text-center transition cursor-pointer"
-            [class.border-primary]="tipoUsuario() === 'responsavel'"
-            [class.bg-primary]="tipoUsuario() === 'responsavel'"
-            [class.text-primary-content]="tipoUsuario() === 'responsavel'"
-            [class.border-base-300]="tipoUsuario() !== 'responsavel'"
-            (click)="tipoUsuario.set('responsavel')">
-            <div class="text-2xl mb-1">👨‍👩‍👧</div>
-            <p class="font-bold text-sm">Responsável</p>
-            <p class="text-xs opacity-70">Pai, mãe ou responsável</p>
-          </button>
-          <button type="button"
-            class="border-2 rounded-xl p-4 text-center transition cursor-pointer"
-            [class.border-primary]="tipoUsuario() === 'profissional'"
-            [class.bg-primary]="tipoUsuario() === 'profissional'"
-            [class.text-primary-content]="tipoUsuario() === 'profissional'"
-            [class.border-base-300]="tipoUsuario() !== 'profissional'"
-            (click)="tipoUsuario.set('profissional')">
-            <div class="text-2xl mb-1">🩺</div>
-            <p class="font-bold text-sm">Profissional</p>
-            <p class="text-xs opacity-70">Terapeuta, professor, etc.</p>
-          </button>
-        </div>
+        <app-account-type-cards [selected]="tipoUsuario()" [disabled]="loading()" (choose)="tipoUsuario.set($event)" />
       </div>
 
       <div class="flex flex-col gap-4">
@@ -132,12 +104,6 @@
           </div>
         }
 
-        <label class="flex items-start gap-2 text-sm">
-          <input type="checkbox" class="checkbox checkbox-primary checkbox-sm" name="doisFatores"
-            [ngModel]="doisFatores()" (ngModelChange)="doisFatores.set($event)" />
-          <span>Ativar verificação em duas etapas por e-mail</span>
-        </label>
-
         <button type="button" class="btn btn-primary w-full mt-1" [disabled]="loading()" (click)="submit()">
           @if (loading()) {
             <span class="loading loading-spinner loading-sm"></span>
@@ -151,7 +117,6 @@
         Já tem conta?
         <a routerLink="/login" class="link link-primary font-semibold">Entrar</a>
       </p>
-      }
 
     </div>
   </div>

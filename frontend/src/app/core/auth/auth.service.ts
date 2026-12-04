@@ -51,10 +51,7 @@ export class AuthService {
   }
 
   register(req: RegisterRequest) {
-    return this.prepareCsrf().pipe(
-      switchMap(() => this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, req)),
-      tap(res => this.currentUser.set(res.usuario)),
-    );
+    return this.authPost<void>('register', req);
   }
 
   verifyLogin(desafioId: string, codigo: string) {

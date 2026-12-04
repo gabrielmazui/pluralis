@@ -54,8 +54,7 @@ public class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    public TokenResponse register(@Valid @RequestBody RegisterRequest request, HttpServletResponse response,
-                                  @CookieValue(name = SessionCookie.REFRESH_NAME, required = false) String previous) {
+    public void register(@Valid @RequestBody RegisterRequest request) {
         validateNewPassword(request.senha(), request.confirmarSenha());
         UUID id = UUID.randomUUID();
         String userType = normalizeUserType(request.tipoUsuario());
@@ -65,9 +64,8 @@ public class AuthController {
                 "Informe a especialidade profissional");
         }
         jdbc.sql("""
-                INSERT INTO usuarios (id, nome, email, senha_hash, tipo_usuario, especialidade, registro_profissional,
-                                      dois_fatores)
-                VALUES (:id, :nome, :email, :senha, :tipo, :especialidade, :registro, :mfa)
+                INSERT INTO usuarios (id, nome, email, senha_hash, tipo_usuario, especialidade, registro_profissional)
+                VALUES (:id, :nome, :email, :senha, :tipo, :especialidade, :registro)
                 """)
             .param("id", id)
             .param("nome", request.nome().trim())
@@ -76,13 +74,7 @@ public class AuthController {
             .param("tipo", userType)
             .param("especialidade", "profissional".equals(userType) ? specialty : null)
             .param("registro", request.registroProfissional())
-            .param("mfa", Boolean.TRUE.equals(request.doisFatores()))
             .update();
-        clearRememberedSession(previous, response);
-        if (Boolean.TRUE.equals(request.doisFatores())) {
-            return challenge(id, request.email().trim(), false, response);
-        }
-        return tokenFor(id, response, jwt.expiresInSeconds());
     }
 
     @PostMapping("/login")
@@ -287,7 +279,7 @@ public class AuthController {
         @NotBlank @Size(max = 72) String confirmarSenha,
         @NotBlank @Pattern(regexp = "profissional|responsavel|familiar") String tipoUsuario,
         @Size(max = 100) String especialidade,
-        @Size(max = 100) String registroProfissional, Boolean doisFatores) {}
+        @Size(max = 100) String registroProfissional) {}
 
     public record LoginRequest(@NotBlank @Email String email, @NotBlank String senha, Boolean lembrarDeMim,
                                @Pattern(regexp = "profissional|responsavel") String tipoUsuario) {}
