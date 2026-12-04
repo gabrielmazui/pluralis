@@ -20,6 +20,7 @@ export class RegisterComponent {
   email = signal('');
   senha = signal('');
   confirmarSenha = signal('');
+  doisFatores = signal(false);
   tipoUsuario = signal<'profissional' | 'responsavel'>('responsavel');
   especialidadeSelecionada = signal('');
   outraEspecialidade = signal('');
@@ -48,6 +49,7 @@ export class RegisterComponent {
       email: this.email(),
       senha: this.senha(),
       confirmarSenha: this.confirmarSenha(),
+      doisFatores: this.doisFatores(),
       tipoUsuario: this.tipoUsuario(),
       ...(this.isProfissional() && {
         especialidade: this.especialidade(),

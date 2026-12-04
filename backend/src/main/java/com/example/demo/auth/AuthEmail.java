@@ -22,9 +22,14 @@ public class AuthEmail {
         this.from = from;
     }
 
-    void sendCode(String email, EmailCodes.Purpose purpose, String code) {
+    JavaMailSender requireSender() {
         JavaMailSender sender = mail.getIfAvailable();
         if (sender == null || from.isBlank()) throw unavailable();
+        return sender;
+    }
+
+    void sendCode(String email, EmailCodes.Purpose purpose, String code) {
+        JavaMailSender sender = requireSender();
         MessageCopy copy = switch (purpose) {
             case LOGIN -> new MessageCopy("Seu código de acesso ao Pluralis",
                 "Confirme seu acesso", "Digite este código na tela de acesso ao Pluralis.");

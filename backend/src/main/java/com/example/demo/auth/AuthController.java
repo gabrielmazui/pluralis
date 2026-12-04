@@ -37,17 +37,19 @@ public class AuthController {
     private final SessionCookie sessionCookie;
     private final RememberedSessions rememberedSessions;
     private final EmailCodes codes;
+    private final AuthEmail authEmail;
     private final String dummyPasswordHash;
 
     public AuthController(JdbcClient jdbc, PasswordEncoder encoder,
                           JwtService jwt, SessionCookie sessionCookie,
-                          RememberedSessions rememberedSessions, EmailCodes codes) {
+                          RememberedSessions rememberedSessions, EmailCodes codes, AuthEmail authEmail) {
         this.jdbc = jdbc;
         this.encoder = encoder;
         this.jwt = jwt;
         this.sessionCookie = sessionCookie;
         this.rememberedSessions = rememberedSessions;
         this.codes = codes;
+        this.authEmail = authEmail;
         this.dummyPasswordHash = encoder.encode(UUID.randomUUID().toString());
     }
 
@@ -63,9 +65,12 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Informe a especialidade profissional");
         }
+        boolean doisFatores = Boolean.TRUE.equals(request.doisFatores());
+        if (doisFatores) authEmail.requireSender();
         jdbc.sql("""
-                INSERT INTO usuarios (id, nome, email, senha_hash, tipo_usuario, especialidade, registro_profissional)
-                VALUES (:id, :nome, :email, :senha, :tipo, :especialidade, :registro)
+                INSERT INTO usuarios (id, nome, email, senha_hash, tipo_usuario, especialidade, registro_profissional,
+                                      dois_fatores_pendente)
+                VALUES (:id, :nome, :email, :senha, :tipo, :especialidade, :registro, :mfa)
                 """)
             .param("id", id)
             .param("nome", request.nome().trim())
@@ -74,6 +79,7 @@ public class AuthController {
             .param("tipo", userType)
             .param("especialidade", "profissional".equals(userType) ? specialty : null)
             .param("registro", request.registroProfissional())
+            .param("mfa", doisFatores)
             .update();
     }
 
@@ -83,7 +89,8 @@ public class AuthController {
                                @CookieValue(name = SessionCookie.REFRESH_NAME, required = false) String previous) {
         if (request.senha().getBytes(StandardCharsets.UTF_8).length > 72) throw invalidCredentials();
         var accounts = jdbc.sql("""
-                SELECT id, email, dois_fatores, tipo_usuario, senha_hash FROM usuarios
+                SELECT id, email, (dois_fatores OR dois_fatores_pendente) AS dois_fatores,
+                       tipo_usuario, senha_hash FROM usuarios
                 WHERE lower(email) = lower(:email) AND ativo AND excluido_em IS NULL
                 ORDER BY id FOR UPDATE
                 """).param("email", request.email().trim()).query(LoginAccount.class).list();
@@ -114,13 +121,13 @@ public class AuthController {
         var challenge = jdbc.sql("""
                 SELECT u.id AS usuario_id, c.lembrar FROM codigos_email c JOIN usuarios u ON u.id = c.usuario_id
                 WHERE c.id = :id AND c.finalidade = 'LOGIN' AND u.ativo AND u.excluido_em IS NULL
-                  AND u.dois_fatores FOR UPDATE OF u
+                  AND (u.dois_fatores OR u.dois_fatores_pendente) FOR UPDATE OF u
                 """).param("id", request.desafioId()).query(LoginChallenge.class).optional()
             .orElseThrow(EmailCodes.InvalidCode::new);
         if (!codes.consume(request.desafioId(), challenge.usuarioId(), EmailCodes.Purpose.LOGIN, request.codigo())) {
             throw new EmailCodes.InvalidCode();
         }
-        markVerified(challenge.usuarioId());
+        confirmTwoFactor(challenge.usuarioId());
         return completeLogin(challenge.usuarioId(), challenge.lembrar(), previous, response);
     }
 
@@ -139,8 +146,7 @@ public class AuthController {
         if (!codes.consume(request.desafioId(), user, EmailCodes.Purpose.ATIVAR_2FA, request.codigo())) {
             throw new EmailCodes.InvalidCode();
         }
-        jdbc.sql("UPDATE usuarios SET dois_fatores = true WHERE id = :id").param("id", user).update();
-        markVerified(user);
+        confirmTwoFactor(user);
         jdbc.sql("DELETE FROM sessoes_lembradas WHERE usuario_id = :id").param("id", user).update();
         return user(user);
     }
@@ -153,8 +159,12 @@ public class AuthController {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
-    private void markVerified(UUID user) {
-        jdbc.sql("UPDATE usuarios SET email_verificado_em = COALESCE(email_verificado_em, now()) WHERE id = :id")
+    private void confirmTwoFactor(UUID user) {
+        jdbc.sql("""
+                UPDATE usuarios SET dois_fatores = true, dois_fatores_pendente = false,
+                    email_verificado_em = COALESCE(email_verificado_em, now())
+                WHERE id = :id
+                """)
             .param("id", user).update();
     }
 
@@ -198,7 +208,7 @@ public class AuthController {
             UPDATE usuarios SET ativo = false, excluido_em = now(), versao_sessao = versao_sessao + 1,
                 nome = 'Conta excluída', email = :email, senha_hash = :invalid, foto_url = NULL,
                 telefone = NULL, bio = NULL, especialidade = NULL, registro_profissional = NULL,
-                dois_fatores = false
+                dois_fatores = false, dois_fatores_pendente = false
             WHERE id = :id
             """).param("id", user).param("email", user + "@deleted.invalid")
             .param("invalid", encoder.encode(UUID.randomUUID().toString())).update();
@@ -279,7 +289,7 @@ public class AuthController {
         @NotBlank @Size(max = 72) String confirmarSenha,
         @NotBlank @Pattern(regexp = "profissional|responsavel|familiar") String tipoUsuario,
         @Size(max = 100) String especialidade,
-        @Size(max = 100) String registroProfissional) {}
+        @Size(max = 100) String registroProfissional, Boolean doisFatores) {}
 
     public record LoginRequest(@NotBlank @Email String email, @NotBlank String senha, Boolean lembrarDeMim,
                                @Pattern(regexp = "profissional|responsavel") String tipoUsuario) {}

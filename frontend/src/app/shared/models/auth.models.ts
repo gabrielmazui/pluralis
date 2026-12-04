@@ -22,6 +22,7 @@ export interface RegisterRequest {
   email: string;
   senha: string;
   confirmarSenha: string;
+  doisFatores?: boolean;
   tipoUsuario: 'profissional' | 'responsavel';
   especialidade?: string;
   registroProfissional?: string;
